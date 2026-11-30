@@ -1,0 +1,2299 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星空クイズバトル | オンライン対戦・理科天体クイズ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans JP', sans-serif;
+      background-color: #060A18;
+      color: #F8FAFC;
+      background-image:
+        radial-gradient(1.5px 1.5px at 12% 20%, rgba(255,255,255,0.65) 50%, transparent 100%),
+        radial-gradient(2px 2px at 82% 15%, rgba(56,189,248,0.65) 50%, transparent 100%),
+        radial-gradient(1.5px 1.5px at 35% 85%, rgba(251,191,36,0.5) 50%, transparent 100%),
+        radial-gradient(circle at 50% 0%, #162447 0%, #060A18 75%);
+      min-height: 100vh;
+      touch-action: manipulation;
+    }
+    .font-game {
+      font-family: 'Zen Maru Gothic', 'Noto Sans JP', sans-serif;
+    }
+    .panel {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.75);
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.85); opacity: 0; }
+      70% { transform: scale(1.03); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shake 0.35s ease-in-out;
+    }
+    .choice-btn {
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .choice-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-400/30 pb-8">
+
+  <!-- トップバー -->
+  <header class="sticky top-0 z-30 bg-[#060A18]/90 backdrop-blur-md border-b border-sky-500/20">
+    <div class="max-w-5xl mx-auto px-4 py-2.5 flex items-center justify-between">
+      <button onclick="confirmReturnHome()" class="flex items-center gap-2.5 text-left group">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-slate-950 font-black text-lg shadow-md shadow-amber-500/20 group-hover:scale-105 transition-transform">
+          ★
+        </div>
+        <div>
+          <h1 class="font-game text-base sm:text-lg font-black tracking-wide bg-gradient-to-r from-amber-200 via-white to-sky-300 bg-clip-text text-transparent">
+            星空クイズバトル
+          </h1>
+          <p class="text-[10px] text-slate-400 font-bold leading-none">四季の星座 ＆ 黄道12星座</p>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-2">
+        <!-- 接続ステータス表示 -->
+        <span id="net-status-badge" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800/90 text-slate-300 border border-slate-700">
+          <span id="net-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="net-status-text">接続準備中</span>
+        </span>
+        <!-- 効果音トグル -->
+        <button id="sound-toggle-btn" onclick="toggleSound()" class="px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5">
+          <span id="sound-icon">🔊</span>
+          <span class="hidden sm:inline" id="sound-label">効果音ON</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- トースト通知エリア（alert代替） -->
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 w-full max-w-md px-4"></div>
+
+  <main class="max-w-5xl mx-auto px-4 pt-5">
+
+    <!-- =========================================================
+         画面1：タイトル＆モード選択（ロビー入口）
+         ========================================================= -->
+    <section id="screen-home" class="space-y-5 animate-pop">
+      <div class="panel rounded-3xl p-5 sm:p-8 text-center space-y-6 border-amber-400/30">
+        <div class="space-y-2">
+          <span class="inline-block text-xs font-black tracking-widest px-3 py-1 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30">
+            早押し＆スコアアタック天体クイズ
+          </span>
+          <h2 class="font-game text-2xl sm:text-4xl font-black text-white leading-tight">
+            めざせ！<span class="text-amber-300">星空クイズ王</span> 🏆
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto">
+            四季の大三角・1等星から、地球の公転・黄道12星座の並びと形まで全10問のスピードバトル！
+          </p>
+        </div>
+
+        <!-- ニックネーム入力 -->
+        <div class="max-w-sm mx-auto text-left space-y-1.5">
+          <label for="player-name-input" class="block text-xs font-bold text-sky-300 pl-1">
+            あなたのニックネーム（最大10文字）
+          </label>
+          <input id="player-name-input" type="text" maxlength="10" placeholder="例：ケンタ / さくら"
+            class="w-full px-4 py-3 rounded-2xl bg-slate-950/90 border-2 border-slate-700 focus:border-amber-400 focus:outline-none text-white font-bold text-base text-center tracking-wider" />
+        </div>
+
+        <!-- 3つの対戦・プレイモードカード -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1 text-left">
+          <!-- 1. オンライン対戦（最大4人） -->
+          <div class="rounded-2xl p-5 bg-gradient-to-b from-sky-900/50 to-slate-900/90 border-2 border-sky-400/50 flex flex-col justify-between space-y-4 shadow-lg shadow-sky-500/10">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-2xl">🌐</span>
+                <span class="text-[11px] font-black px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30">2〜4人同時</span>
+              </div>
+              <h3 class="font-game text-lg font-black text-white">オンライン対戦</h3>
+              <p class="text-xs text-slate-300 leading-relaxed">
+                4桁のルームIDで友だちとリアルタイム早押しバトル！1問ごとに順位が変動！
+              </p>
+            </div>
+            <div class="space-y-2">
+              <button onclick="createOnlineRoom()" class="w-full py-2.5 rounded-xl font-game font-black text-sm bg-sky-400 hover:bg-sky-300 text-slate-950 shadow-md transition-all">
+                部屋をつくる（ホスト）
+              </button>
+              <div class="flex gap-1.5">
+                <input id="join-code-input" type="text" inputmode="numeric" maxlength="4" placeholder="4桁ID"
+                  class="w-24 px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-600 focus:border-sky-400 focus:outline-none text-center font-black text-sm tracking-widest text-amber-300" />
+                <button onclick="joinOnlineRoom()" class="flex-1 py-2 rounded-xl font-bold text-xs sm:text-sm bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-400/40 transition-all">
+                  部屋に入る
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. 1台の端末で2人早押しバトル -->
+          <div class="rounded-2xl p-5 bg-gradient-to-b from-rose-900/40 to-slate-900/90 border border-rose-400/40 flex flex-col justify-between space-y-4">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-2xl">⚡</span>
+                <span class="text-[11px] font-black px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-400/30">1台で2人対戦</span>
+              </div>
+              <h3 class="font-game text-lg font-black text-white">2人早押しバトル</h3>
+              <p class="text-xs text-slate-300 leading-relaxed">
+                1台のiPad・タブレットを2人で囲んで早押し対決！オフラインでも即対戦可能！
+              </p>
+            </div>
+            <button onclick="startLocalTwoPlayer()" class="w-full py-3 rounded-xl font-game font-black text-sm bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-400 hover:to-orange-400 text-white shadow-md transition-all">
+              2人バトル開始！ 🔥
+            </button>
+          </div>
+
+          <!-- 3. ソロ・タイムアタック（CPUライバル戦） -->
+          <div class="rounded-2xl p-5 bg-gradient-to-b from-amber-900/35 to-slate-900/90 border border-amber-400/40 flex flex-col justify-between space-y-4">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-2xl">🚀</span>
+                <span class="text-[11px] font-black px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-400/30">1人＋CPU3体</span>
+              </div>
+              <h3 class="font-game text-lg font-black text-white">ソロ＆CPU対戦</h3>
+              <p class="text-xs text-slate-300 leading-relaxed">
+                3人のCPUライバルとスコア＆連続正解コンボを競う1人用タイムアタック！
+              </p>
+            </div>
+            <button onclick="startSoloCpuBattle()" class="w-full py-3 rounded-xl font-game font-black text-sm bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 shadow-md transition-all">
+              1人で挑戦する！ ⭐
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- =========================================================
+         画面2：オンライン対戦 待機ロビー
+         ========================================================= -->
+    <section id="screen-lobby" class="hidden max-w-2xl mx-auto animate-pop">
+      <div class="panel rounded-3xl p-6 sm:p-8 text-center space-y-6 border-sky-400/40">
+        <div class="space-y-1">
+          <span class="text-xs font-bold text-sky-300">友だちにこの4桁のルームIDを伝えよう！</span>
+          <div class="flex items-center justify-center gap-3 pt-1">
+            <div id="lobby-room-code" class="font-game text-4xl sm:text-5xl font-black tracking-[0.25em] text-amber-300 bg-slate-950 px-6 py-3 rounded-2xl border-2 border-amber-400/50 shadow-inner">
+              0000
+            </div>
+            <button onclick="copyRoomCode()" class="px-3.5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200">
+              📋 コピー
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/90 rounded-2xl p-4 border border-slate-700/80 text-left space-y-3">
+          <div class="flex items-center justify-between text-xs font-bold text-slate-400">
+            <span>参加メンバー（最大4人）</span>
+            <span id="lobby-player-count" class="text-sky-300">1 / 4 人</span>
+          </div>
+          <div id="lobby-players-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <!-- 参加者カード -->
+          </div>
+        </div>
+
+        <div id="lobby-host-controls" class="hidden space-y-2">
+          <button onclick="hostStartOnlineGame()" class="w-full py-4 rounded-2xl font-game font-black text-lg bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 shadow-xl shadow-amber-500/25 transition-transform active:scale-95">
+            全員そろった！対戦スタート！ 🚀
+          </button>
+          <p class="text-[11px] text-slate-400">※1人でもテスト開始できます</p>
+        </div>
+
+        <div id="lobby-guest-wait" class="hidden py-3 px-4 rounded-2xl bg-sky-500/10 border border-sky-400/30 text-sm font-bold text-sky-200">
+          ⏳ ホストが「対戦スタート！」を押すのを待っています...
+        </div>
+
+        <div>
+          <button onclick="leaveOnlineRoom()" class="text-xs font-bold text-slate-400 hover:text-rose-300 underline">
+            ロビーから退出する
+          </button>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- =========================================================
+         画面3：クイズバトル進行画面（全モード共通・高速テンポ）
+         ========================================================= -->
+    <section id="screen-game" class="hidden space-y-4">
+      <!-- 上部ステータス＆リアルタイム順位バー -->
+      <div class="panel rounded-2xl p-3.5 sm:p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-3 py-1 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-400/40 font-game font-black text-sm">
+              第 <span id="game-q-num" class="text-lg text-white">1</span> / 10 問
+            </span>
+            <span id="game-q-tag" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">
+              四季の星座
+            </span>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <div id="combo-badge" class="hidden px-2.5 py-1 rounded-lg bg-orange-500/20 text-orange-300 border border-orange-400/40 text-xs font-black">
+              🔥 <span id="combo-count">2</span>連続正解！
+            </div>
+            <div class="text-right">
+              <span class="text-[10px] text-slate-400 block font-bold">残り時間</span>
+              <span id="timer-text" class="font-game text-xl font-black text-amber-300">15.0</span><span class="text-xs text-slate-400">秒</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- カウントダウンバー -->
+        <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+          <div id="timer-bar" class="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-all duration-75" style="width: 100%"></div>
+        </div>
+
+        <!-- リアルタイムスコアボード（全プレイヤー） -->
+        <div id="live-scoreboard" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
+          <!-- JSで動的描画 -->
+        </div>
+      </div>
+
+      <!-- 2人ローカル対戦用：早押し権獲得バナー -->
+      <div id="local-2p-buzz-panel" class="hidden panel rounded-2xl p-4 border-2 border-amber-400/50 space-y-3">
+        <p class="text-center text-xs sm:text-sm font-black text-amber-300">
+          問題を読んで、わかった人が自分の早押しボタンをタップ！
+        </p>
+        <div class="grid grid-cols-2 gap-3">
+          <button id="buzz-p1-btn" onclick="claimLocalBuzz(0)" class="py-5 rounded-2xl font-game font-black text-lg sm:text-xl bg-gradient-to-br from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-lg border-2 border-sky-300 active:scale-95 transition-transform">
+            🔵 1P 早押し！
+          </button>
+          <button id="buzz-p2-btn" onclick="claimLocalBuzz(1)" class="py-5 rounded-2xl font-game font-black text-lg sm:text-xl bg-gradient-to-br from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white shadow-lg border-2 border-rose-300 active:scale-95 transition-transform">
+            🔴 2P 早押し！
+          </button>
+        </div>
+      </div>
+
+      <!-- 問題カード（問題文 ＋ ビジュアルキャンバス/SVG） -->
+      <div id="question-card" class="panel rounded-3xl p-4 sm:p-6 space-y-4 border-sky-400/30">
+        <div id="active-buzzer-indicator" class="hidden text-center py-1.5 px-4 rounded-xl font-game font-black text-sm">
+          <!-- 2Pモードで誰が回答中か表示 -->
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+          <!-- ビジュアル図版エリア（高精細SVG自動生成） -->
+          <div id="question-visual-wrap" class="hidden md:col-span-6 flex items-center justify-center">
+            <div id="question-svg-container" class="w-full rounded-2xl bg-[#040814] border border-sky-500/30 overflow-hidden flex items-center justify-center relative shadow-inner p-1.5">
+              <!-- JSでSVG図版を動的挿入 -->
+            </div>
+          </div>
+
+          <!-- 問題文 -->
+          <div id="question-text-wrap" class="md:col-span-12 space-y-2">
+            <h2 id="question-text" class="font-game text-lg sm:text-2xl font-black text-white leading-snug">
+              問題文がここに表示されます
+            </h2>
+            <p id="question-subhint" class="text-xs text-sky-300 font-bold hidden"></p>
+          </div>
+        </div>
+
+        <!-- 4択ボタン -->
+    // 全問題バンク（ID付き：教科書参照を完全撤廃し、すべての図解問題を自己完結型SVG付きに刷新）
+    const ALL_QUESTIONS = [
+      // --- 【1. 四季の星座・大三角・四辺形（星図SVG付き）】 ---
+      {
+        id: "sp_1", tag: "春の星座",
+        visual: { type: "starmap", season: "spring", hideLabels: [] },
+        q: "春の夜空に見える「春の大三角」をつくる3つの星座の正しい組み合わせはどれ？",
+        choices: ["うしかい座・おとめ座・しし座", "こと座・わし座・はくちょう座", "オリオン座・おおいぬ座・こいぬ座", "ペガスス座・アンドロメダ座・うお座"],
+        ans: 0,
+        exp: "春の大三角は、うしかい座（アークトゥルス）・おとめ座（スピカ）・しし座（デネボラ）を結んでできる大きな三角形です。"
+      },
+      {
+        id: "sp_2", tag: "春の1等星",
+        visual: { type: "starmap", season: "spring", hideLabels: ["arcturus"] },
+        q: "星図の「？」にある、うしかい座でオレンジ色に輝く1等星の名前はどれ？",
+        choices: ["スピカ", "アークトゥルス", "ベガ", "プロキオン"],
+        ans: 1,
+        exp: "うしかい座の1等星は「アークトゥルス」です。おとめ座のスピカ、しし座とともに春の大三角をつくります。"
+      },
+      {
+        id: "sp_3", tag: "春の1等星",
+        visual: { type: "starmap", season: "spring", hideLabels: ["spica"] },
+        q: "星図の「？」にある、おとめ座で青白く輝く1等星の名前はどれ？",
+        choices: ["デネブ", "アルタイル", "スピカ", "リゲル"],
+        ans: 2,
+        exp: "おとめ座の1等星は「スピカ」です。アークトゥルス・しし座と結んで春の大三角をつくります。"
+      },
+      {
+        id: "sp_vis_1", tag: "星空図形クイズ",
+        visual: { type: "starmap", season: "spring", hideTitle: true },
+        q: "星図のように「うしかい座・おとめ座・しし座」を結んでできるこの星の並びを何という？",
+        choices: ["春の大三角", "夏の大三角", "秋の四辺形", "冬の大三角"],
+        ans: 0,
+        exp: "アークトゥルス（うしかい座）・スピカ（おとめ座）・しし座を結ぶ「春の大三角」です。"
+      },
+
+      // --- 【2. 夏の星座・夏の大三角】 ---
+      {
+        id: "su_1", tag: "夏の星座",
+        visual: { type: "starmap", season: "summer", hideLabels: [] },
+        q: "「夏の大三角」をつくる3つの1等星の正しい組み合わせはどれ？",
+        choices: ["ベガ・アルタイル・デネブ", "ベガ・スピカ・シリウス", "ベテルギウス・プロキオン・シリウス", "アークトゥルス・デネブ・リゲル"],
+        ans: 0,
+        exp: "夏の大三角は、こと座の「ベガ」、わし座の「アルタイル」、はくちょう座の「デネブ」を結んでできます。"
+      },
+      {
+        id: "su_2", tag: "夏の星座",
+        visual: { type: "starmap", season: "summer", hideLabels: ["vega_c"] },
+        q: "星図で夏の大三角をつくる1等星「ベガ」は何座の星？（図の「？」の星座）",
+        choices: ["わし座", "はくちょう座", "こと座", "おとめ座"],
+        ans: 2,
+        exp: "ベガは「こと座」の1等星（おりひめ星）です。天の川をはさんでわし座のアルタイル（ひこ星）と向かい合います。"
+      },
+      {
+        id: "su_3", tag: "夏の星座",
+        visual: { type: "starmap", season: "summer", hideLabels: ["altair_c"] },
+        q: "星図で夏の大三角をつくる1等星「アルタイル」は何座の星？（図の「？」の星座）",
+        choices: ["はくちょう座", "わし座", "こいぬ座", "うしかい座"],
+        ans: 1,
+        exp: "アルタイルは「わし座」の1等星（ひこ星）です。"
+      },
+      {
+        id: "su_4", tag: "夏の星座",
+        visual: { type: "starmap", season: "summer", hideLabels: ["deneb_c"] },
+        q: "天の川の中に十字の形を描き、1等星「デネブ」をもつ夏の星座（図の「？」）はどれ？",
+        choices: ["はくちょう座", "ペガスス座", "こと座", "オリオン座"],
+        ans: 0,
+        exp: "「はくちょう座」はしっぽに1等星デネブをもち、天の川の上に大きな十字形を描きます。"
+      },
+      {
+        id: "su_vis_1", tag: "星空図形クイズ",
+        visual: { type: "starmap", season: "summer", hideTitle: true },
+        q: "天の川をはさんで「こと座・わし座・はくちょう座」の1等星が作るこの三角形は？",
+        choices: ["春の大三角", "夏の大三角", "冬の大三角", "秋の四辺形"],
+        ans: 1,
+        exp: "ベガ（こと座）・アルタイル（わし座）・デネブ（はくちょう座）を結ぶ「夏の大三角」です。"
+      },
+
+      // --- 【3. 秋の星座・秋の四辺形】 ---
+      {
+        id: "au_1", tag: "秋の星座",
+        visual: { type: "starmap", season: "autumn", hideTitle: true },
+        q: "秋の夜空で目印になる、4つの星が四角形に並ぶ星の集まり（図の破線）を何という？",
+        choices: ["秋の四辺形", "秋の大三角", "夏の大三角", "冬の大三角"],
+        ans: 0,
+        exp: "秋は1等星が少ないため、ペガスス座の胴体をつくる「秋の四辺形」が目印になります。"
+      },
+      {
+        id: "au_2", tag: "秋の星座",
+        visual: { type: "starmap", season: "autumn", hideLabels: ["pegasus"] },
+        q: "星図の「秋の四辺形」をつくる代表的な星座（図の「？」）はどれ？",
+        choices: ["オリオン座", "ペガスス座", "はくちょう座", "しし座"],
+        ans: 1,
+        exp: "「ペガスス座」の胴体の4つの星が大きな四角形（秋の四辺形）をつくります。"
+      },
+
+      // --- 【4. 冬の星座・冬の大三角】 ---
+      {
+        id: "wi_1", tag: "冬の星座",
+        visual: { type: "starmap", season: "winter", hideLabels: [] },
+        q: "「冬の大三角」をつくる3つの1等星の正しい組み合わせはどれ？",
+        choices: ["ベテルギウス・プロキオン・シリウス", "リゲル・プロキオン・シリウス", "ベテルギウス・ベガ・アルタイル", "シリウス・スピカ・アークトゥルス"],
+        ans: 0,
+        exp: "冬の大三角は、オリオン座の「ベテルギウス」、こいぬ座の「プロキオン」、おおいぬ座の「シリウス」を結んでできます。"
+      },
+      {
+        id: "wi_2", tag: "冬の1等星",
+        visual: { type: "starmap", season: "winter", hideLabels: ["sirius"] },
+        q: "星図の「？」にある、おおいぬ座で青白く輝く最も明るい1等星の名前は？",
+        choices: ["プロキオン", "リゲル", "シリウス", "ベテルギウス"],
+        ans: 2,
+        exp: "おおいぬ座の「シリウス」は地球から見える恒星の中で最も明るい1等星です。"
+      },
+      {
+        id: "wi_3", tag: "冬の1等星",
+        visual: { type: "starmap", season: "winter", hideLabels: ["betelgeuse"] },
+        q: "星図の「？」にある、オリオン座の左肩で赤く輝く1等星の名前はどれ？",
+        choices: ["プロキオン", "ベテルギウス", "デネブ", "アークトゥルス"],
+        ans: 1,
+        exp: "オリオン座には、左肩の赤い1等星「ベテルギウス」と右足の青白い1等星「リゲル」があります。"
+      },
+      {
+        id: "wi_4", tag: "冬の星座",
+        visual: { type: "starmap", season: "winter", hideLabels: ["procyon_c"] },
+        q: "星図で冬の大三角をつくる1等星「プロキオン」は何座の星？（図の「？」の星座）",
+        choices: ["おおいぬ座", "こいぬ座", "オリオン座", "ふたご座"],
+        ans: 1,
+        exp: "プロキオンは「こいぬ座」の1等星です。"
+      },
+      {
+        id: "wi_vis_1", tag: "星空図形クイズ",
+        visual: { type: "starmap", season: "winter", hideTitle: true },
+        q: "「オリオン座・こいぬ座・おおいぬ座」の1等星を結んでできるこの正三角形に近い形は？",
+        choices: ["春の大三角", "夏の大三角", "秋の四辺形", "冬の大三角"],
+        ans: 3,
+        exp: "ベテルギウス・プロキオン・シリウスを結ぶ「冬の大三角」です。"
+      },
+
+      // --- 【5. 黄道12星座の並び（タイムライン図SVG付き）】 ---
+      {
+        id: "zo_1", tag: "黄道12星座",
+        visual: { type: "timeline", highlightIdx: -1, mysteryIdx: -1 },
+        q: "図のように、天球上の太陽の通り道（黄道）にある12の星座をまとめて何という？",
+        choices: ["黄道12星座", "四季の12星座", "天の川12星座", "銀河12星座"],
+        ans: 0,
+        exp: "太陽が1年かけて移動する天球上の通り道（黄道）にある12の星座を「黄道12星座」とよびます。"
+      },
+      {
+        id: "zo_2", tag: "黄道12星座の並び",
+        visual: { type: "timeline", highlightIdx: 5, mysteryIdx: 5 },
+        q: "図の黄道12星座の並びで、「しし座」と「てんびん座」の間（図の「？」）にある星座はどれ？",
+        choices: ["かに座", "おとめ座", "さそり座", "ふたご座"],
+        ans: 1,
+        exp: "黄道12星座は「…かに座 → しし座 → おとめ座 → てんびん座 → さそり座…」の順に並んでいます。"
+      },
+      {
+        id: "zo_3", tag: "黄道12星座の並び",
+        visual: { type: "timeline", highlightIdx: 2, mysteryIdx: 2 },
+        q: "図の黄道12星座の並びで、「おうし座」と「かに座」の間（図の「？」）にある星座はどれ？",
+        choices: ["おひつじ座", "ふたご座", "しし座", "うお座"],
+        ans: 1,
+        exp: "黄道12星座は「おひつじ座 → おうし座 → ふたご座 → かに座 → しし座」の順に並んでいます。"
+      },
+      {
+        id: "zo_4", tag: "黄道12星座の並び",
+        visual: { type: "timeline", highlightIdx: 8, mysteryIdx: 8 },
+        q: "図の黄道12星座の並びで、「さそり座」と「やぎ座」の間（図の「？」）にある星座はどれ？",
+        choices: ["てんびん座", "いて座", "みずがめ座", "うお座"],
+        ans: 1,
+        exp: "黄道12星座は「…てんびん座 → さそり座 → いて座 → やぎ座 → みずがめ座 → うお座」の順に並んでいます。"
+      },
+      {
+        id: "zo_5", tag: "黄道12星座の並び",
+        visual: { type: "timeline", highlightIdx: 11, mysteryIdx: 11 },
+        q: "図の黄道12星座の並びで、「みずがめ座」と「おひつじ座」の間（図の「？」）にある星座はどれ？",
+        choices: ["うお座", "やぎ座", "おうし座", "いて座"],
+        ans: 0,
+        exp: "「みずがめ座 → うお座 → おひつじ座 → おうし座」の順に並んでいます。"
+      },
+
+      // --- 【6. 地球の公転と太陽・星座の位置関係（公転軌道SVG図付き）】 ---
+      {
+        id: "zo_sun_3", tag: "太陽と星座の位置",
+        visual: { type: "revolution", season: "spring", mode: "sun_dir", mysteryTarget: true },
+        q: "図のように、春（3月ごろ）に地球から見て太陽の方向（図の「？」）にある星座はどれ？",
+        choices: ["うお座", "おとめ座", "さそり座", "ふたご座"],
+        ans: 0,
+        exp: "3月ごろは地球から見た太陽の方向に「うお座」があり、反対側の真夜中の空には「おとめ座」が見えます。"
+      },
+      {
+        id: "zo_sun_6", tag: "太陽と星座の位置",
+        visual: { type: "revolution", season: "summer", mode: "sun_dir", mysteryTarget: true },
+        q: "図のように、夏（6月ごろ）に地球から見て太陽の方向（図の「？」）にある星座はどれ？",
+        choices: ["ふたご座（おうし座〜ふたご座）", "さそり座〜いて座", "みずがめ座〜うお座", "おとめ座〜てんびん座"],
+        ans: 0,
+        exp: "6月ごろは太陽が「おうし座〜ふたご座」の方向にあるため、反対側のさそり座・いて座が真夜中に見えます。"
+      },
+      {
+        id: "zo_sun_9", tag: "太陽と星座の位置",
+        visual: { type: "revolution", season: "autumn", mode: "sun_dir", mysteryTarget: true },
+        q: "図のように、秋（9月ごろ）に地球から見て太陽の方向（図の「？」）にある星座はどれ？",
+        choices: ["おとめ座（しし座〜おとめ座）", "うお座〜おひつじ座", "いて座〜やぎ座", "おうし座〜ふたご座"],
+        ans: 0,
+        exp: "9月ごろは太陽が「しし座〜おとめ座」の方向にあり、真夜中は反対側のペガスス座・うお座が見えます。"
+      },
+      {
+        id: "zo_sun_12", tag: "太陽と星座の位置",
+        visual: { type: "revolution", season: "winter", mode: "sun_dir", mysteryTarget: true },
+        q: "図のように、冬（12月ごろ）に太陽の方向（図の「？」）にあり、昼の空にあるため見えない星座はどれ？",
+        choices: ["いて座（さそり座〜いて座）", "ふたご座〜かに座", "おひつじ座〜おうし座", "しし座〜おとめ座"],
+        ans: 0,
+        exp: "12月は地球から見た太陽の方向に「さそり座〜いて座」があるため、昼間は太陽の光で見えません。"
+      },
+      {
+        id: "zo_mid_12", tag: "地球の公転と見え方",
+        visual: { type: "revolution", season: "winter", mode: "midnight_dir", mysteryTarget: true },
+        q: "図のように、冬（12月ごろ）の真夜中に南の空（太陽と反対側・図の「？」）で見ごろになる星座はどれ？",
+        choices: ["ふたご座（おうし座〜ふたご座）", "さそり座・いて座", "おとめ座・てんびん座", "みずがめ座・うお座"],
+        ans: 0,
+        exp: "12月は太陽の方向にいて座があるため、太陽と反対側（真夜中の南の空）には「おうし座・ふたご座」が見えます。"
+      },
+      {
+        id: "zo_mid_6", tag: "地球の公転と見え方",
+        visual: { type: "revolution", season: "summer", mode: "midnight_dir", mysteryTarget: true },
+        q: "図のように、夏（6月ごろ）の真夜中に南の空（太陽と反対側・図の「？」）で見ごろになる星座はどれ？",
+        choices: ["いて座（さそり座〜いて座）", "おうし座・ふたご座", "おひつじ座・うお座", "かに座・しし座"],
+        ans: 0,
+        exp: "6月は太陽がふたご座付近にあるため、太陽と反対側（真夜中の南の空）には「さそり座・いて座」が見えます。"
+      },
+      {
+        id: "zo_reason", tag: "地球の公転と星座",
+        visual: { type: "revolution", season: "all", mode: "overview", mysteryTarget: false },
+        q: "図のように、季節によって真夜中に南の空に見える星座が変わるのは、地球が何をしているから？",
+        choices: ["太陽のまわりを公転しているから", "地軸を中心に自転しているから", "月が地球のまわりを公転しているから", "太陽が地球のまわりを回っているから"],
+        ans: 0,
+        exp: "地球が太陽のまわりを1年かけて「公転」しているため、真夜中（太陽と反対側）に向く方向が季節ごとに移り変わります。"
+      },
+
+      // --- 【7. 黄道12星座の形（シルエットSVGクイズ）】 ---
+      {
+        id: "shape_scorpius", tag: "星座の形クイズ",
+        visual: { type: "zodiac", zodiacId: "scorpius" },
+        q: "図のように、S字型に大きく曲がったしっぽをもつ黄道12星座は何座？",
+        choices: ["さそり座", "しし座", "うお座", "やぎ座"],
+        ans: 0,
+        exp: "S字型に大きくカーブしたしっぽが特徴の「さそり座」です。"
+      },
+      {
+        id: "shape_leo", tag: "星座の形クイズ",
+        visual: { type: "zodiac", zodiacId: "leo" },
+        q: "図のように、裏返しの「？」マーク（ししの大がま）をもつ黄道12星座は何座？",
+        choices: ["しし座", "かに座", "おひつじ座", "てんびん座"],
+        ans: 0,
+        exp: "頭〜たてがみ部分が裏返しの「？」マークになっている「しし座」です。"
+      },
+      {
+        id: "shape_gemini", tag: "星座の形クイズ",
+        visual: { type: "zodiac", zodiacId: "gemini" },
+        q: "図のように、2人の兄弟が並んで立つ姿を表す黄道12星座は何座？",
+        choices: ["ふたご座", "てんびん座", "みずがめ座", "おとめ座"],
+        ans: 0,
+        exp: "2つの頭の星から手足が伸びた「ふたご座」です。"
+      },
+      {
+        id: "shape_taurus", tag: "星座の形クイズ",
+        visual: { type: "zodiac", zodiacId: "taurus" },
+        q: "図のように、V字型の顔と2本の長い角をもつ黄道12星座は何座？",
+        choices: ["おうし座", "おひつじ座", "やぎ座", "かに座"],
+        ans: 0,
+        exp: "V字型の星の並びと長い角をもつ「おうし座」です。"
+      },
+      {
+        id: "shape_libra", tag: "星座の形クイズ",
+        visual: { type: "zodiac", zodiacId: "libra" },
+        q: "図のように、ひし形から2本の線が下に伸びる黄道12星座は何座？",
+        choices: ["てんびん座", "やぎ座", "かに座", "うお座"],
+        ans: 0,
+        exp: "ひし形の支点と皿を表す「てんびん座」です。"
+      },
+      {
+        id: "shape_cancer", tag: "星座の形クイズ",
+        visual: { type: "zodiac", zodiacId: "cancer" },
+        q: "図のように、逆Y字型に星が並ぶ黄道12星座は何座？",
+        choices: ["かに座", "おひつじ座", "さそり座", "いて座"],
+        ans: 0,
+        exp: "ふたご座としし座の間にある逆Y字型の「かに座」です。"
+      },
+      {
+        id: "shape_capricornus", tag: "星座の形クイズ",
+        visual: { type: "zodiac", zodiacId: "capricornus" },
+        q: "図のように、大きな逆三角形（または船底型）に星が並ぶ黄道12星座は何座？",
+        choices: ["やぎ座", "てんびん座", "おとめ座", "うお座"],
+        ans: 0,
+        exp: "大きな逆三角形の星の並びが特徴の「やぎ座」です。"
+      },
+      {
+        id: "shape_pisces", tag: "星座の形クイズ",
+        visual: { type: "zodiac", zodiacId: "pisces" },
+        q: "図のように、V字型のリボンで結ばれたような星の並びをもつ黄道12星座は何座？",
+        choices: ["うお座", "みずがめ座", "いて座", "しし座"],
+        ans: 0,
+        exp: "V字型に大きく開いた星の並びをもつ「うお座」です。"
+      }
+    ];
+
+    // 高精細SVG図版ジェネレーター（4種類すべての図版を自己完結型SVGとして問題カード内に描画）
+    function renderQuestionVisual(visual) {
+      const wrap = document.getElementById("question-visual-wrap");
+      const textWrap = document.getElementById("question-text-wrap");
+      const container = document.getElementById("question-svg-container");
+
+      if (!visual) {
+        wrap.classList.add("hidden");
+        textWrap.className = "md:col-span-12 space-y-2";
+        return;
+      }
+
+      wrap.classList.remove("hidden");
+      textWrap.className = "md:col-span-6 space-y-2";
+
+      // 共通の星空背景SVGスニペット
+      const bgStars = `
+        <defs>
+          <radialGradient id="skyGrad" cx="50%" cy="45%" r="70%">
+            <stop offset="0%" stop-color="#132654"/>
+            <stop offset="100%" stop-color="#040814"/>
+          </radialGradient>
+          <marker id="arrowYellow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#FBBF24"/>
+          </marker>
+          <marker id="arrowCyan" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+          </marker>
+          <marker id="arrowPink" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#F472B6"/>
+          </marker>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#skyGrad)" rx="12"/>
+        <g fill="#FFFFFF" opacity="0.32">
+          <circle cx="24" cy="22" r="1.1"/><circle cx="78" cy="40" r="0.8"/><circle cx="145" cy="18" r="1.3"/>
+          <circle cx="235" cy="30" r="1.0"/><circle cx="295" cy="24" r="1.2"/><circle cx="42" cy="175" r="1.1"/>
+          <circle cx="195" cy="185" r="0.9"/><circle cx="275" cy="170" r="1.3"/><circle cx="115" cy="145" r="0.8"/>
+        </g>
+      `;
+
+      // (A) 地球の公転と黄道12星座の配置図 SVG
+      if (visual.type === "revolution") {
+        // 座標系: viewBox="0 0 340 220", 中心=(170, 112)
+        // 上=春(3月), 左=夏(6月), 下=秋(9月), 右=冬(12月)
+        // 外周の星座配置:
+        // 上(春3月): おとめ座 (真夜中) / 下(秋9月): うお座 (春の太陽方向)
+        // 左(夏6月): ふたご座 (夏の太陽方向) / 右(冬12月): いて座 (冬の太陽方向)
+        const sunDirLabels = {
+          spring: { earth: [170, 68, "春(3月)"], target: [170, 204, "うお座", "☀️ 太陽の方向"], lineEnd: [170, 186], color: "#F472B6", marker: "url(#arrowPink)" },
+          summer: { earth: [110, 112, "夏(6月)"], target: [302, 112, "いて座", "🌙 真夜中の南の空"], lineEnd: [272, 112], color: "#38BDF8", marker: "url(#arrowCyan)" },
+          autumn: { earth: [170, 156, "秋(9月)"], target: [170, 20, "おとめ座", "☀️ 太陽の方向"], lineEnd: [170, 38], color: "#F472B6", marker: "url(#arrowPink)" },
+          winter: { earth: [230, 112, "冬(12月)"], target: [38, 112, "ふたご座", "🌙 真夜中の南の空"], lineEnd: [68, 112], color: "#38BDF8", marker: "url(#arrowCyan)" }
+        };
+
+        // sun_dir と midnight_dir の切り替え
+        let sightInfo = null;
+        if (visual.season === "spring") {
+          sightInfo = { ex: 170, ey: 68, eLabel: "春(3月)", tx: 170, ty: 204, tName: "うお座", badge: "太陽の方向", lx: 170, ly: 185, col: "#F472B6", mk: "url(#arrowPink)" };
+        } else if (visual.season === "summer" && visual.mode === "sun_dir") {
+          sightInfo = { ex: 110, ey: 112, eLabel: "夏(6月)", tx: 300, ty: 112, tName: "いて座", badge: "太陽の方向", lx: 274, ly: 112, col: "#F472B6", mk: "url(#arrowPink)" };
+        } else if (visual.season === "summer" && visual.mode === "midnight_dir") {
+          sightInfo = { ex: 110, ey: 112, eLabel: "夏(6月)", tx: 38, ty: 112, tName: "ふたご座", badge: "太陽と反対側(真夜中)", lx: 66, ly: 112, col: "#38BDF8", mk: "url(#arrowCyan)" };
+        } else if (visual.season === "autumn") {
+          sightInfo = { ex: 170, ey: 156, eLabel: "秋(9月)", tx: 170, ty: 20, tName: "おとめ座", badge: "太陽の方向", lx: 170, ly: 39, col: "#F472B6", mk: "url(#arrowPink)" };
+        } else if (visual.season === "winter" && visual.mode === "sun_dir") {
+          sightInfo = { ex: 230, ey: 112, eLabel: "冬(12月)", tx: 38, ty: 112, tName: "ふたご座", badge: "太陽の方向", lx: 66, ly: 112, col: "#F472B6", mk: "url(#arrowPink)" };
+        } else if (visual.season === "winter" && visual.mode === "midnight_dir") {
+          sightInfo = { ex: 230, ey: 112, eLabel: "冬(12月)", tx: 300, ty: 112, tName: "いて座", badge: "太陽と反対側(真夜中)", lx: 274, ly: 112, col: "#38BDF8", mk: "url(#arrowCyan)" };
+        }
+
+        // 外周の4方向星座ラベル（教科書図55の配置：左=さそり・いて座、右=おうし・ふたご座、上=しし・おとめ座、下=みずがめ・うお座）
+        // ※地球から見て夏(6月)=左位置のとき、太陽を通した右側にさそり・いて座がある配置
+        const outerLabels = [
+          { id: "top", x: 170, y: 18, text: "おとめ座 (9月太陽)", isMystery: visual.mysteryTarget && visual.season === "autumn" },
+          { id: "bottom", x: 170, y: 206, text: "うお座 (3月太陽)", isMystery: visual.mysteryTarget && visual.season === "spring" },
+          { id: "left", x: 38, y: 112, text: "いて座", sub: "(12月太陽)", isMystery: visual.mysteryTarget && ((visual.season === "winter" && visual.mode === "sun_dir") || (visual.season === "summer" && visual.mode === "midnight_dir")) },
+          { id: "right", x: 302, y: 112, text: "ふたご座", sub: "(6月太陽)", isMystery: visual.mysteryTarget && ((visual.season === "summer" && visual.mode === "sun_dir") || (visual.season === "winter" && visual.mode === "midnight_dir")) }
+        ];
+
+        // 左と右の視線ターゲット座標を正しい物理配置（左=いて座、右=ふたご座）に合わせる
+        if (sightInfo) {
+          if (visual.season === "summer" && visual.mode === "sun_dir") {
+            // 夏(6月)地球は左(110,112) → 太陽(170,112)を通過 → 右(302,112)のふたご座方向
+            sightInfo.lx = 266; sightInfo.ly = 112;
+          } else if (visual.season === "summer" && visual.mode === "midnight_dir") {
+            // 夏(6月)地球は左(110,112) → 太陽と反対側の左(38,112)のいて座方向
+            sightInfo.lx = 70; sightInfo.ly = 112;
+          } else if (visual.season === "winter" && visual.mode === "sun_dir") {
+            // 冬(12月)地球は右(230,112) → 太陽(170,112)を通過 → 左(38,112)のいて座方向
+            sightInfo.lx = 70; sightInfo.ly = 112;
+          } else if (visual.season === "winter" && visual.mode === "midnight_dir") {
+            // 冬(12月)地球は右(230,112) → 太陽と反対側の右(302,112)のふたご座方向
+            sightInfo.lx = 266; sightInfo.ly = 112;
+          }
+        }
+
+        container.innerHTML = `
+          <svg viewBox="0 0 340 220" class="w-full h-auto block select-none">
+            ${bgStars}
+            <!-- 黄道12星座の天球リング -->
+            <ellipse cx="170" cy="112" rx="146" ry="86" fill="none" stroke="#1E3A8A" stroke-width="18" opacity="0.45"/>
+            <ellipse cx="170" cy="112" rx="146" ry="86" fill="none" stroke="#38BDF8" stroke-width="1" stroke-dasharray="3 3" opacity="0.6"/>
+
+            <!-- 地球の公転軌道 -->
+            <ellipse cx="170" cy="112" rx="60" ry="44" fill="none" stroke="#6EE7B7" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.8"/>
+            <!-- 反時計回りの公転矢印 -->
+            <path d="M 132 76 A 60 44 0 0 0 116 95" fill="none" stroke="#6EE7B7" stroke-width="2" marker-end="url(#arrowCyan)"/>
+            <path d="M 208 148 A 60 44 0 0 0 224 129" fill="none" stroke="#6EE7B7" stroke-width="2" marker-end="url(#arrowCyan)"/>
+
+            <!-- 視線ライン（ある場合） -->
+            ${sightInfo ? `
+              <line x1="${sightInfo.ex}" y1="${sightInfo.ey}" x2="${sightInfo.lx}" y2="${sightInfo.ly}"
+                stroke="${sightInfo.col}" stroke-width="2.6" stroke-dasharray="5 3" marker-end="${sightInfo.mk}"/>
+              <rect x="86" y="42" width="168" height="17" rx="8" fill="#0F172A" stroke="${sightInfo.col}" stroke-width="1.2"/>
+              <text x="170" y="54" text-anchor="middle" fill="${sightInfo.col}" font-size="9.5" font-weight="bold">
+                ${sightInfo.eLabel}の${sightInfo.badge}
+              </text>
+            ` : `
+              <text x="170" y="48" text-anchor="middle" fill="#6EE7B7" font-size="10" font-weight="bold">地球の公転（1年で1周）</text>
+            `}
+
+            <!-- 中央の太陽 -->
+            <circle cx="170" cy="112" r="17" fill="#F59E0B" opacity="0.28"/>
+            <circle cx="170" cy="112" r="11" fill="#FBBF24"/>
+            <text x="170" y="133" text-anchor="middle" fill="#FDE68A" font-size="9" font-weight="bold">太陽</text>
+
+            <!-- 4つの季節の地球 -->
+            ${[
+              { x: 170, y: 68, lbl: "春(3月)", dy: -11, active: visual.season === "spring" },
+              { x: 110, y: 112, lbl: "夏(6月)", dy: 18, active: visual.season === "summer" },
+              { x: 170, y: 156, lbl: "秋(9月)", dy: 17, active: visual.season === "autumn" },
+              { x: 230, y: 112, lbl: "冬(12月)", dy: 18, active: visual.season === "winter" }
+            ].map(e => `
+              <circle cx="${e.x}" cy="${e.y}" r="${e.active ? 9 : 6.5}" fill="${e.active ? '#38BDF8' : '#0284C7'}" stroke="#FFFFFF" stroke-width="${e.active ? 2 : 1}"/>
+              <text x="${e.x}" y="${e.y + e.dy}" text-anchor="middle" fill="${e.active ? '#FFFFFF' : '#94A3B8'}" font-size="9" font-weight="bold">${e.lbl}</text>
+            `).join("")}
+
+            <!-- 外周の星座ラベル（または「？」バッジ） -->
+            ${outerLabels.map(o => o.isMystery ? `
+              <g transform="translate(${o.x}, ${o.y})">
+                <rect x="-26" y="-12" width="52" height="24" rx="8" fill="#F59E0B" stroke="#FFFFFF" stroke-width="1.5"/>
+                <text x="0" y="4" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="900">？座</text>
+              </g>
+            ` : `
+              <g transform="translate(${o.x}, ${o.y})">
+                <rect x="-34" y="-11" width="68" height="${o.sub ? 24 : 18}" rx="6" fill="#0F172A" fill-opacity="0.88" stroke="#334155" stroke-width="1"/>
+                <text x="0" y="${o.sub ? -1 : 2}" text-anchor="middle" fill="#E2E8F0" font-size="8.5" font-weight="bold">${o.text}</text>
+                ${o.sub ? `<text x="0" y="9" text-anchor="middle" fill="#94A3B8" font-size="7.5">${o.sub}</text>` : ""}
+              </g>
+            `).join("")}
+          </svg>
+        `;
+        return;
+      }
+
+      // (B) 黄道12星座の並びタイムライン図 SVG
+      if (visual.type === "timeline") {
+        const list = [
+          "おひつじ座", "おうし座", "ふたご座", "かに座",
+          "しし座", "おとめ座", "てんびん座", "さそり座",
+          "いて座", "やぎ座", "みずがめ座", "うお座"
+        ];
+        const months = ["4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月", "1月", "2月", "3月"];
+
+        container.innerHTML = `
+          <svg viewBox="0 0 340 205" class="w-full h-auto block select-none">
+            ${bgStars}
+            <text x="170" y="20" text-anchor="middle" fill="#FDE047" font-size="11" font-weight="bold">
+              黄道12星座と太陽の通り道（黄道）
+            </text>
+            <line x1="22" y1="30" x2="318" y2="30" stroke="#FBBF24" stroke-width="1.5" marker-end="url(#arrowYellow)"/>
+
+            ${list.map((name, i) => {
+              const col = i % 4;
+              const row = Math.floor(i / 4);
+              const x = 14 + col * 80;
+              const y = 40 + row * 52;
+              const isMystery = (i === visual.mysteryIdx);
+              return `
+                <g transform="translate(${x}, ${y})">
+                  <rect width="74" height="42" rx="8"
+                    fill="${isMystery ? '#F59E0B' : '#0F172A'}"
+                    fill-opacity="${isMystery ? '0.95' : '0.88'}"
+                    stroke="${isMystery ? '#FFFFFF' : '#38BDF8'}"
+                    stroke-width="${isMystery ? '2' : '1'}"/>
+                  <text x="37" y="14" text-anchor="middle" fill="${isMystery ? '#451A03' : '#7DD3FC'}" font-size="8.5" font-weight="bold">
+                    ☀️ ${months[i]}ごろ
+                  </text>
+                  <text x="37" y="31" text-anchor="middle" fill="${isMystery ? '#0F172A' : '#FFFFFF'}" font-size="${isMystery ? '13' : '10'}" font-weight="900">
+                    ${isMystery ? '？？？座' : name}
+                  </text>
+                  ${col < 3 ? `<text x="77" y="25" text-anchor="middle" fill="#FBBF24" font-size="10" font-weight="bold">→</text>` : ""}
+                </g>
+              `;
+            }).join("")}
+          </svg>
+        `;
+        return;
+      }
+
+      // (C) 四季の星図・大三角/四辺形ビジュアル SVG
+      if (visual.type === "starmap") {
+        const hide = new Set(visual.hideLabels || []);
+        const seasons = {
+          spring: {
+            title: "春の大三角",
+            stars: [
+              { id: "arcturus", x: 115, y: 52, r: 6.5, c: "#FDBA74", starName: "アークトゥルス", constName: "うしかい座", lx: 115, ly: 32 },
+              { id: "spica", x: 100, y: 168, r: 6, c: "#BAE6FD", starName: "スピカ", constName: "おとめ座", lx: 100, ly: 192 },
+              { id: "denebola", x: 245, y: 112, r: 5, c: "#F8FAFC", starName: "デネボラ", constName: "しし座", lx: 255, ly: 92 }
+            ]
+          },
+          summer: {
+            title: "夏の大三角",
+            milkyWay: true,
+            stars: [
+              { id: "vega", cId: "vega_c", x: 235, y: 65, r: 6.5, c: "#E0F2FE", starName: "ベガ", constName: "こと座", lx: 245, ly: 44 },
+              { id: "deneb", cId: "deneb_c", x: 105, y: 42, r: 6, c: "#F8FAFC", starName: "デネブ", constName: "はくちょう座", lx: 105, ly: 24 },
+              { id: "altair", cId: "altair_c", x: 155, y: 175, r: 6, c: "#F1F5F9", starName: "アルタイル", constName: "わし座", lx: 155, ly: 197 }
+            ]
+          },
+          autumn: {
+            title: "秋の四辺形",
+            stars: [
+              { id: "p1", x: 105, y: 58, r: 5, c: "#FDBA74", starName: "", constName: "", lx: 0, ly: 0 },
+              { id: "p2", x: 225, y: 62, r: 5, c: "#E0F2FE", starName: "", constName: "", lx: 0, ly: 0 },
+              { id: "pegasus", cId: "pegasus", x: 230, y: 155, r: 5, c: "#E0F2FE", starName: "", constName: "ペガスス座", lx: 235, ly: 180 },
+              { id: "p4", x: 98, y: 160, r: 5, c: "#E0F2FE", starName: "", constName: "", lx: 0, ly: 0 }
+            ]
+          },
+          winter: {
+            title: "冬の大三角",
+            milkyWay: true,
+            stars: [
+              { id: "betelgeuse", x: 225, y: 58, r: 6.5, c: "#FB923C", starName: "ベテルギウス", constName: "オリオン座", lx: 235, ly: 36 },
+              { id: "procyon", cId: "procyon_c", x: 92, y: 68, r: 6, c: "#FEF9C3", starName: "プロキオン", constName: "こいぬ座", lx: 92, ly: 46 },
+              { id: "sirius", x: 160, y: 172, r: 7.5, c: "#E0F2FE", starName: "シリウス", constName: "おおいぬ座", lx: 160, ly: 195 }
+            ]
+          }
+        };
+
+        const sc = seasons[visual.season];
+        const polyPts = sc.stars.map(s => `${s.x},${s.y}`).join(" ");
+
+        container.innerHTML = `
+          <svg viewBox="0 0 340 210" class="w-full h-auto block select-none">
+            ${bgStars}
+            ${sc.milkyWay ? `<path d="M 85 0 Q 145 105 190 210 L 235 210 Q 185 105 130 0 Z" fill="#38BDF8" opacity="0.11"/>` : ""}
+
+            <!-- 大三角・四辺形の破線 -->
+            <polygon points="${polyPts}" fill="#FBBF24" fill-opacity="0.06" stroke="#FBBF24" stroke-width="2.2" stroke-dasharray="6 4"/>
+
+            <!-- 中央タイトル -->
+            <text x="165" y="114" text-anchor="middle" fill="#FDE047" font-size="13" font-weight="900" opacity="0.92">
+              ${visual.hideTitle ? "？？？" : sc.title}
+            </text>
+
+            <!-- 星とラベル -->
+            ${sc.stars.map(s => {
+              const starHidden = hide.has(s.id);
+              const constHidden = s.cId && hide.has(s.cId);
+              const sLabel = starHidden ? "？" : s.starName;
+              const cLabel = constHidden ? "？座" : s.constName;
+              return `
+                <circle cx="${s.x}" cy="${s.y}" r="${s.r * 2.1}" fill="${s.c}" opacity="0.25"/>
+                <circle cx="${s.x}" cy="${s.y}" r="${s.r}" fill="${s.c}"/>
+                ${(sLabel || cLabel) ? `
+                  <g transform="translate(${s.lx}, ${s.ly})">
+                    ${(starHidden || constHidden) ? `<rect x="-34" y="-11" width="68" height="22" rx="6" fill="#F59E0B" stroke="#FFFFFF" stroke-width="1.2"/>` : ""}
+                    <text x="0" y="0" text-anchor="middle" fill="${(starHidden || constHidden) ? '#0F172A' : '#FFFFFF'}" font-size="9.5" font-weight="900">
+                      ${sLabel ? sLabel : cLabel}
+                    </text>
+                    ${(sLabel && cLabel) ? `<text x="0" y="11" text-anchor="middle" fill="${(starHidden || constHidden) ? '#451A03' : '#7DD3FC'}" font-size="8" font-weight="bold">(${cLabel})</text>` : ""}
+                  </g>
+                ` : ""}
+              `;
+            }).join("")}
+          </svg>
+        `;
+        return;
+      }
+
+      // (D) 黄道12星座シルエット SVG
+      if (visual.type === "zodiac") {
+        const z = ZODIAC_SHAPES[visual.zodiacId];
+        const sx = 340 / 240;
+        const sy = 210 / 150;
+
+        container.innerHTML = `
+          <svg viewBox="0 0 340 210" class="w-full h-auto block select-none">
+            ${bgStars}
+            <text x="170" y="20" text-anchor="middle" fill="#7DD3FC" font-size="10.5" font-weight="bold">
+              黄道12星座の星の並び（シルエット）
+            </text>
+            ${z.lines.map(([a, b]) => `
+              <line x1="${z.stars[a][0] * sx}" y1="${z.stars[a][1] * sy}"
+                    x2="${z.stars[b][0] * sx}" y2="${z.stars[b][1] * sy}"
+                    stroke="#38BDF8" stroke-width="2.6" stroke-linecap="round"/>
+            `).join("")}
+            ${z.stars.map(([px, py]) => `
+              <circle cx="${px * sx}" cy="${py * sy}" r="9" fill="#FBBF24" opacity="0.28"/>
+              <circle cx="${px * sx}" cy="${py * sy}" r="4.5" fill="#FDE047"/>
+            `).join("")}
+          </svg>
+        `;
+      }
+    }
+    initFirebase();
+
+
+    /* =========================================================================
+       2. Web Audio API 効果音エンジン（外部音声URL不使用）
+       ========================================================================= */
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function playTone(freq, type = "sine", duration = 0.15, delay = 0, gainVal = 0.18) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+
+        gain.gain.setValueAtTime(gainVal, audioCtx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + delay);
+        osc.stop(audioCtx.currentTime + delay + duration);
+      } catch (e) { /* ignore audio error */ }
+    }
+
+    const SFX = {
+      click: () => playTone(660, "sine", 0.08, 0, 0.12),
+      buzz: () => { playTone(523.25, "square", 0.09, 0, 0.15); playTone(783.99, "square", 0.15, 0.08, 0.15); },
+      correct: () => {
+        playTone(587.33, "triangle", 0.12, 0, 0.22);
+        playTone(880, "triangle", 0.28, 0.11, 0.24);
+      },
+      wrong: () => {
+        playTone(220, "sawtooth", 0.18, 0, 0.18);
+        playTone(185, "sawtooth", 0.28, 0.16, 0.18);
+      },
+      fanfare: () => {
+        playTone(523.25, "triangle", 0.14, 0, 0.2);
+        playTone(659.25, "triangle", 0.14, 0.13, 0.2);
+        playTone(783.99, "triangle", 0.14, 0.26, 0.2);
+        playTone(1046.5, "triangle", 0.45, 0.39, 0.25);
+      }
+    };
+
+    window.toggleSound = function () {
+      soundEnabled = !soundEnabled;
+      document.getElementById("sound-icon").textContent = soundEnabled ? "🔊" : "🔇";
+      document.getElementById("sound-label").textContent = soundEnabled ? "効果音ON" : "効果音OFF";
+      if (soundEnabled) SFX.click();
+    };
+
+
+    /* =========================================================================
+       3. トースト通知ヘルパー
+       ========================================================================= */
+    function showToast(msg, type = "info") {
+      const container = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      const colors = {
+        info: "bg-slate-900/95 text-sky-200 border-sky-400/50",
+        warn: "bg-amber-950/95 text-amber-200 border-amber-400/60",
+        error: "bg-rose-950/95 text-rose-200 border-rose-400/60",
+        success: "bg-emerald-950/95 text-emerald-200 border-emerald-400/60"
+      };
+      el.className = `px-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-bold shadow-xl backdrop-blur-md animate-pop ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transition = "opacity 0.25s ease";
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+
+    /* =========================================================================
+       4. 教科書図版1・2 完全網羅クイズデータベース＆ビジュアル描画エンジン
+       ========================================================================= */
+    // 黄道12星座の座標データ（画像2・図55・56準拠）
+    const ZODIAC_SHAPES = {
+      aries: {
+        name: "おひつじ座", sunMonth: "4月〜5月",
+        stars: [[45,80],[95,62],[145,70],[162,92]],
+        lines: [[0,1],[1,2],[2,3]]
+      },
+      taurus: {
+        name: "おうし座", sunMonth: "5月〜6月",
+        stars: [[40,45],[95,70],[120,85],[95,100],[45,115],[155,60],[160,105],[195,40]],
+        lines: [[0,1],[1,2],[2,3],[3,4],[1,5],[3,6],[5,7]]
+      },
+      gemini: {
+        name: "ふたご座", sunMonth: "6月〜7月",
+        stars: [[75,30],[125,35],[70,70],[120,75],[60,115],[90,115],[115,118],[145,112]],
+        lines: [[0,1],[0,2],[2,4],[2,5],[1,3],[3,6],[3,7],[2,3]]
+      },
+      cancer: {
+        name: "かに座", sunMonth: "7月〜8月",
+        stars: [[115,30],[118,72],[82,108],[155,105]],
+        lines: [[0,1],[1,2],[1,3]]
+      },
+      leo: {
+        name: "しし座", sunMonth: "8月〜9月",
+        stars: [[65,52],[80,35],[102,42],[95,65],[85,88],[145,75],[185,68],[155,95]],
+        lines: [[0,1],[1,2],[2,3],[3,4],[3,5],[5,6],[6,7],[7,4]]
+      },
+      virgo: {
+        name: "おとめ座", sunMonth: "9月〜10月",
+        stars: [[50,55],[88,68],[115,45],[125,82],[165,65],[175,105],[95,112]],
+        lines: [[0,1],[1,2],[1,3],[3,4],[3,5],[3,6]]
+      },
+      libra: {
+        name: "てんびん座", sunMonth: "10月〜11月",
+        stars: [[120,35],[75,68],[165,68],[120,98],[70,115],[170,115]],
+        lines: [[0,1],[0,2],[1,3],[2,3],[1,4],[2,5]]
+      },
+      scorpius: {
+        name: "さそり座", sunMonth: "11月〜12月",
+        stars: [[55,45],[45,70],[55,95],[80,72],[105,82],[125,102],[145,120],[172,118],[185,98],[175,88]],
+        lines: [[0,3],[1,3],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9]]
+      },
+      sagittarius: {
+        name: "いて座", sunMonth: "12月〜1月",
+        stars: [[65,55],[95,45],[115,72],[90,95],[145,65],[165,92],[135,115],[60,105]],
+        lines: [[0,1],[1,2],[2,3],[3,0],[1,4],[4,5],[5,6],[6,3],[3,7]]
+      },
+      capricornus: {
+        name: "やぎ座", sunMonth: "1月〜2月",
+        stars: [[55,50],[115,62],[185,48],[155,95],[115,115],[75,88]],
+        lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]]
+      },
+      aquarius: {
+        name: "みずがめ座", sunMonth: "2月〜3月",
+        stars: [[65,65],[95,52],[115,65],[95,82],[145,45],[175,75],[160,115],[125,110]],
+        lines: [[0,1],[1,2],[1,3],[1,4],[4,5],[5,6],[5,7]]
+      },
+      pisces: {
+        name: "うお座", sunMonth: "3月〜4月",
+        stars: [[45,65],[65,52],[75,72],[95,95],[125,115],[155,90],[175,65],[188,52]],
+        lines: [[0,1],[1,2],[2,0],[2,3],[3,4],[4,5],[5,6],[6,7]]
+      }
+    };
+
+    // 全問題バンク（ID付き：オンライン対戦ではID配列を共有して全員同じ問題を表示）
+    const ALL_QUESTIONS = [
+      // --- 【画像1：春の星座・春の大三角】 ---
+      {
+        id: "sp_1", tag: "春の星座",
+        q: "「春の大三角」をつくる3つの星座の正しい組み合わせはどれ？",
+        choices: ["うしかい座・おとめ座・しし座", "こと座・わし座・はくちょう座", "オリオン座・おおいぬ座・こいぬ座", "ペガスス座・アンドロメダ座・うお座"],
+        ans: 0,
+        exp: "春の大三角は、うしかい座（アークトゥルス）・おとめ座（スピカ）・しし座（デネボラ）を結んでできる大きな三角形です。"
+      },
+      {
+        id: "sp_2", tag: "春の1等星",
+        q: "うしかい座でオレンジ色に輝く、春の大三角をつくる1等星はどれ？",
+        choices: ["スピカ", "アークトゥルス", "ベガ", "プロキオン"],
+        ans: 1,
+        exp: "うしかい座の1等星は「アークトゥルス」です。おとめ座のスピカ、しし座とともに春の大三角をつくります。"
+      },
+      {
+        id: "sp_3", tag: "春の1等星",
+        q: "おとめ座で青白く輝く、春の大三角をつくる1等星の名前は？",
+        choices: ["デネブ", "アルタイル", "スピカ", "リゲル"],
+        ans: 2,
+        exp: "おとめ座の1等星は「スピカ」です。アークトゥルス・しし座と結んで春の大三角をつくります。"
+      },
+      {
+        id: "sp_vis_1", tag: "星空図形クイズ",
+        visual: { type: "asterism", season: "spring" },
+        q: "図のように「うしかい座・おとめ座・しし座」を結んでできるこの星の並びを何という？",
+        choices: ["春の大三角", "夏の大三角", "秋の四辺形", "冬の大三角"],
+        ans: 0,
+        exp: "アークトゥルス（うしかい座）・スピカ（おとめ座）・しし座を結ぶ「春の大三角」です。"
+      },
+
+      // --- 【画像1：夏の星座・夏の大三角】 ---
+      {
+        id: "su_1", tag: "夏の星座",
+        q: "「夏の大三角」をつくる3つの1等星の正しい組み合わせはどれ？",
+        choices: ["ベガ・アルタイル・デネブ", "ベガ・スピカ・シリウス", "ベテルギウス・プロキオン・シリウス", "アークトゥルス・デネブ・リゲル"],
+        ans: 0,
+        exp: "夏の大三角は、こと座の「ベガ」、わし座の「アルタイル」、はくちょう座の「デネブ」を結んでできます。"
+      },
+      {
+        id: "su_2", tag: "夏の星座",
+        q: "夏の大三角をつくる1等星「ベガ」は何座の星？",
+        choices: ["わし座", "はくちょう座", "こと座", "おとめ座"],
+        ans: 2,
+        exp: "ベガは「こと座」の1等星（おりひめ星）です。天の川をはさんでわし座のアルタイル（ひこ星）と向かい合います。"
+      },
+      {
+        id: "su_3", tag: "夏の星座",
+        q: "夏の大三角をつくる1等星「アルタイル」は何座の星？",
+        choices: ["はくちょう座", "わし座", "こいぬ座", "うしかい座"],
+        ans: 1,
+        exp: "アルタイルは「わし座」の1等星（ひこ星）です。"
+      },
+      {
+        id: "su_4", tag: "夏の星座",
+        q: "天の川の中に十字の形を描き、1等星「デネブ」をもつ夏の星座はどれ？",
+        choices: ["はくちょう座", "ペガスス座", "こと座", "オリオン座"],
+        ans: 0,
+        exp: "「はくちょう座」はしっぽに1等星デネブをもち、天の川の上に大きな十字形を描きます。"
+      },
+      {
+        id: "su_vis_1", tag: "星空図形クイズ",
+        visual: { type: "asterism", season: "summer" },
+        q: "天の川をはさんで「こと座・わし座・はくちょう座」の1等星が作るこの三角形は？",
+        choices: ["春の大三角", "夏の大三角", "冬の大三角", "秋の四辺形"],
+        ans: 1,
+        exp: "ベガ（こと座）・アルタイル（わし座）・デネブ（はくちょう座）を結ぶ「夏の大三角」です。"
+      },
+
+      // --- 【画像1：秋の星座・秋の四辺形】 ---
+      {
+        id: "au_1", tag: "秋の星座",
+        q: "秋の夜空で目印になる、4つの星が四角形に並ぶ星の集まりを何という？",
+        choices: ["秋の四辺形", "秋の大三角", "夏の大三角", "冬の大三角"],
+        ans: 0,
+        exp: "秋は1等星が少ないため、ペガスス座の胴体をつくる「秋の四辺形」が目印になります。"
+      },
+      {
+        id: "au_2", tag: "秋の星座",
+        q: "「秋の四辺形」をつくる代表的な星座はどれ？",
+        choices: ["オリオン座", "ペガスス座", "はくちょう座", "しし座"],
+        ans: 1,
+        exp: "「ペガスス座」の胴体の4つの星が大きな四角形（秋の四辺形）をつくります。"
+      },
+      {
+        id: "au_vis_1", tag: "星空図形クイズ",
+        visual: { type: "asterism", season: "autumn" },
+        q: "「ペガスス座」にできる、この四角形の星の並びを何という？",
+        choices: ["春の大三角", "冬の大三角", "秋の四辺形", "夏の大三角"],
+        ans: 2,
+        exp: "ペガスス座にできる「秋の四辺形」です。"
+      },
+
+      // --- 【画像1：冬の星座・冬の大三角】 ---
+      {
+        id: "wi_1", tag: "冬の星座",
+        q: "「冬の大三角」をつくる3つの1等星の正しい組み合わせはどれ？",
+        choices: ["ベテルギウス・プロキオン・シリウス", "リゲル・プロキオン・シリウス", "ベテルギウス・ベガ・アルタイル", "シリウス・スピカ・アークトゥルス"],
+        ans: 0,
+        exp: "冬の大三角は、オリオン座の「ベテルギウス」、こいぬ座の「プロキオン」、おおいぬ座の「シリウス」を結んでできます。"
+      },
+      {
+        id: "wi_2", tag: "冬の1等星",
+        q: "おおいぬ座で青白く輝く、夜空で最も明るい1等星の名前は？",
+        choices: ["プロキオン", "リゲル", "シリウス", "ベテルギウス"],
+        ans: 2,
+        exp: "おおいぬ座の「シリウス」は地球から見える恒星の中で最も明るい1等星です。"
+      },
+      {
+        id: "wi_3", tag: "冬の1等星",
+        q: "オリオン座にある2つの1等星は「リゲル」ともう1つは何？",
+        choices: ["プロキオン", "ベテルギウス", "デネブ", "アークトゥルス"],
+        ans: 1,
+        exp: "オリオン座には、左肩の赤い1等星「ベテルギウス」と右足の青白い1等星「リゲル」があります。"
+      },
+      {
+        id: "wi_4", tag: "冬の星座",
+        q: "冬の大三角をつくる1等星「プロキオン」は何座の星？",
+        choices: ["おおいぬ座", "こいぬ座", "オリオン座", "ふたご座"],
+        ans: 1,
+        exp: "プロキオンは「こいぬ座」の1等星です。"
+      },
+      {
+        id: "wi_vis_1", tag: "星空図形クイズ",
+        visual: { type: "asterism", season: "winter" },
+        q: "「オリオン座・こいぬ座・おおいぬ座」の1等星を結んでできるこの正三角形に近い形は？",
+        choices: ["春の大三角", "夏の大三角", "秋の四辺形", "冬の大三角"],
+        ans: 3,
+        exp: "ベテルギウス・プロキオン・シリウスを結ぶ「冬の大三角」です。"
+      },
+
+      // --- 【画像2：地球の公転と天球上の太陽の動き・黄道12星座】 ---
+      {
+        id: "zo_1", tag: "黄道12星座",
+        q: "天球上の太陽の通り道（黄道）にある12の星座をまとめて何という？",
+        choices: ["黄道12星座", "四季の12星座", "天の川12星座", "銀河12星座"],
+        ans: 0,
+        exp: "太陽が1年かけて移動する天球上の通り道（黄道）にある12の星座を「黄道12星座」とよびます（図56）。"
+      },
+      {
+        id: "zo_2", tag: "黄道12星座の並び",
+        q: "図56の黄道12星座の並びで、「しし座」と「てんびん座」の間にある星座はどれ？",
+        choices: ["かに座", "おとめ座", "さそり座", "ふたご座"],
+        ans: 1,
+        exp: "黄道12星座の順番は「…かに座 → しし座 → おとめ座 → てんびん座 → さそり座…」です。"
+      },
+      {
+        id: "zo_3", tag: "黄道12星座の並び",
+        q: "図56の黄道12星座の並びで、「おうし座」と「かに座」の間にある星座はどれ？",
+        choices: ["おひつじ座", "ふたご座", "しし座", "うお座"],
+        ans: 1,
+        exp: "黄道12星座の順番は「おひつじ座 → おうし座 → ふたご座 → かに座 → しし座」です。"
+      },
+      {
+        id: "zo_4", tag: "黄道12星座の並び",
+        q: "図56の黄道12星座の並びで、「さそり座」と「やぎ座」の間にある星座はどれ？",
+        choices: ["てんびん座", "いて座", "みずがめ座", "うお座"],
+        ans: 1,
+        exp: "黄道12星座の順番は「…てんびん座 → さそり座 → いて座 → やぎ座 → みずがめ座 → うお座」です。"
+      },
+      {
+        id: "zo_5", tag: "黄道12星座の並び",
+        q: "図56の黄道12星座の並びで、「みずがめ座」と「おひつじ座」の間にある星座はどれ？",
+        choices: ["うお座", "やぎ座", "おうし座", "いて座"],
+        ans: 0,
+        exp: "「みずがめ座 → うお座 → おひつじ座 → おうし座」の順に並んでいます。"
+      },
+      {
+        id: "zo_sun_3", tag: "太陽と星座の位置",
+        q: "図55より、春（3月ごろ）に地球から見て太陽の方向にある黄道12星座はどれ？",
+        choices: ["うお座（みずがめ座〜うお座）", "おとめ座", "さそり座", "ふたご座"],
+        ans: 0,
+        exp: "図55の通り、3月ごろに太陽の方向にあるのは「うお座（みずがめ座〜うお座付近）」です。"
+      },
+      {
+        id: "zo_sun_6", tag: "太陽と星座の位置",
+        q: "図55・56より、夏（6月ごろ）に太陽が通過している黄道12星座はどれ？",
+        choices: ["おうし座〜ふたご座", "さそり座〜いて座", "みずがめ座〜うお座", "おとめ座〜てんびん座"],
+        ans: 0,
+        exp: "6月ごろは太陽が「おうし座〜ふたご座」の方向にあるため、反対側のさそり座・いて座が真夜中に見えます。"
+      },
+      {
+        id: "zo_sun_9", tag: "太陽と星座の位置",
+        q: "図55・56より、秋（9月ごろ）に太陽が通過している黄道12星座はどれ？",
+        choices: ["しし座〜おとめ座", "うお座〜おひつじ座", "いて座〜やぎ座", "おうし座〜ふたご座"],
+        ans: 0,
+        exp: "9月ごろは太陽が「しし座〜おとめ座」の方向にあり、真夜中は反対側のペガスス座・みずがめ座・うお座が見えます。"
+      },
+      {
+        id: "zo_sun_12", tag: "太陽と星座の位置",
+        q: "図55・56より、冬（12月ごろ）に太陽の方向にある（昼の空にあるため見えない）星座はどれ？",
+        choices: ["さそり座〜いて座", "ふたご座〜かに座", "おひつじ座〜おうし座", "しし座〜おとめ座"],
+        ans: 0,
+        exp: "図55の破線矢印の通り、冬（12月）に地球から見た太陽の方向には「さそり座〜いて座」があります。"
+      },
+      {
+        id: "zo_mid_12", tag: "地球の公転と見え方",
+        q: "図55より、冬（12月ごろ）の真夜中に南の空（太陽と反対側）で見ごろになる星座はどれ？",
+        choices: ["おうし座・ふたご座", "さそり座・いて座", "おとめ座・てんびん座", "みずがめ座・うお座"],
+        ans: 0,
+        exp: "12月は太陽の方向にさそり座・いて座があるため、太陽と反対側（真夜中の南の空）には「おうし座・ふたご座」が見えます。"
+      },
+      {
+        id: "zo_mid_6", tag: "地球の公転と見え方",
+        q: "図55より、夏（6月ごろ）の真夜中に南の空（太陽と反対側）で見ごろになる星座はどれ？",
+        choices: ["さそり座・いて座", "おうし座・ふたご座", "おひつじ座・うお座", "かに座・しし座"],
+        ans: 0,
+        exp: "6月は太陽がふたご座付近にあるため、太陽と反対側（真夜中の南の空）には「さそり座・いて座」が見えます。"
+      },
+      {
+        id: "zo_reason", tag: "地球の公転と星座",
+        q: "季節によって真夜中に南の空に見える星座が変わるのは、地球が何をしているから？",
+        choices: ["太陽のまわりを公転しているから", "地軸を中心に自転しているから", "月が地球のまわりを公転しているから", "太陽が地球のまわりを回っているから"],
+        ans: 0,
+        exp: "地球が太陽のまわりを1年かけて「公転」しているため、真夜中（太陽と反対側）に向く方向が季節ごとに移り変わります。"
+      },
+
+      // --- 【画像2：黄道12星座の形（シルエットビジュアルクイズ）】 ---
+      {
+        id: "shape_scorpius", tag: "星座の形クイズ",
+        visual: { type: "zodiac", zodiacId: "scorpius" },
+        q: "図55・56に描かれている、S字型に大きく曲がったしっぽをもつこの黄道12星座は何座？",
+        choices: ["さそり座", "しし座", "うお座", "やぎ座"],
+        ans: 0,
+        exp: "S字型に大きくカーブしたしっぽが特徴の「さそり座」です。"
+      },
+      {
+        id: "shape_leo", tag: "星座の形クイズ",
+        visual: { type: "zodiac", zodiacId: "leo" },
+        q: "図55・56に描かれている、裏返しの「？」マーク（ししの大がま）をもつこの星座は何座？",
+        choices: ["しし座", "かに座", "おひつじ座", "てんびん座"],
+        ans: 0,
+        exp: "頭〜たてがみ部分が裏返しの「？」マークになっている「しし座」です。"
+      },
+      {
+        id: "shape_gemini", tag: "星座の形クイズ",
+        visual: { type: "zodiac", zodiacId: "gemini" },
+        q: "図55・56に描かれている、2人の兄弟が並んで立つ姿を表すこの黄道12星座は何座？",
+        choices: ["ふたご座", "てんびん座", "みずがめ座", "おとめ座"],
+        ans: 0,
+        exp: "2つの頭の星から手足が伸びた「ふたご座」です。"
+      },
+      {
+        id: "shape_taurus", tag: "星座の形クイズ",
+        visual: { type: "zodiac", zodiacId: "taurus" },
+        q: "図55・56に描かれている、V字型の顔と2本の長い角をもつこの黄道12星座は何座？",
+        choices: ["おうし座", "おひつじ座", "やぎ座", "かに座"],
+        ans: 0,
+        exp: "V字型の星の並びと長い角をもつ「おうし座」です。"
+      },
+      {
+        id: "shape_libra", tag: "星座の形クイズ",
+        visual: { type: "zodiac", zodiacId: "libra" },
+        q: "図55・56に描かれている、ひし形から2本の線が下に伸びるこの黄道12星座は何座？",
+        choices: ["てんびん座", "やぎ座", "かに座", "うお座"],
+        ans: 0,
+        exp: "ひし形の支点と皿を表す「てんびん座」です。"
+      },
+      {
+        id: "shape_cancer", tag: "星座の形クイズ",
+        visual: { type: "zodiac", zodiacId: "cancer" },
+        q: "図55・56に描かれている、逆Y字型に星が並ぶこの黄道12星座は何座？",
+        choices: ["かに座", "おひつじ座", "さそり座", "いて座"],
+        ans: 0,
+        exp: "ふたご座としし座の間にある逆Y字型の「かに座」です。"
+      },
+      {
+        id: "shape_capricornus", tag: "星座の形クイズ",
+        visual: { type: "zodiac", zodiacId: "capricornus" },
+        q: "図55・56に描かれている、大きな逆三角形（または船底型）に星が並ぶこの星座は何座？",
+        choices: ["やぎ座", "てんびん座", "おとめ座", "うお座"],
+        ans: 0,
+        exp: "大きな逆三角形の星の並びが特徴の「やぎ座」です。"
+      },
+      {
+        id: "shape_pisces", tag: "星座の形クイズ",
+        visual: { type: "zodiac", zodiacId: "pisces" },
+        q: "図55・56に描かれている、V字型のリボンで結ばれたような星の並びをもつ星座は何座？",
+        choices: ["うお座", "みずがめ座", "いて座", "しし座"],
+        ans: 0,
+        exp: "V字型に大きく開いた星の並びをもつ「うお座」です。"
+      }
+    ];
+
+    // ビジュアルキャンバス描画関数
+    function renderQuestionVisual(visual) {
+      const wrap = document.getElementById("question-visual-wrap");
+      const textWrap = document.getElementById("question-text-wrap");
+      const canvas = document.getElementById("question-canvas");
+
+      if (!visual) {
+        wrap.classList.add("hidden");
+        textWrap.className = "md:col-span-12 space-y-2";
+        return;
+      }
+
+      wrap.classList.remove("hidden");
+      textWrap.className = "md:col-span-7 space-y-2";
+
+      const dpr = window.devicePixelRatio || 1;
+      const w = 280;
+      const h = 210;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+
+      const ctx = canvas.getContext("2d");
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      // 夜空背景
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, "#040814");
+      grad.addColorStop(1, "#0E1B3D");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // 微細な背景星
+      for (let i = 0; i < 45; i++) {
+        const bx = ((i * 73) % 100) / 100 * w;
+        const by = ((i * 41) % 100) / 100 * h;
+        ctx.fillStyle = "rgba(255,255,255,0.28)";
+        ctx.beginPath();
+        ctx.arc(bx, by, (i % 2) + 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (visual.type === "zodiac") {
+        // 黄道12星座シルエット描画
+        const z = ZODIAC_SHAPES[visual.zodiacId];
+        const sx = w / 240;
+        const sy = h / 150;
+
+        ctx.strokeStyle = "#38BDF8";
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = "round";
+        z.lines.forEach(([a, b]) => {
+          ctx.beginPath();
+          ctx.moveTo(z.stars[a][0] * sx, z.stars[a][1] * sy);
+          ctx.lineTo(z.stars[b][0] * sx, z.stars[b][1] * sy);
+          ctx.stroke();
+        });
+
+        z.stars.forEach(([px, py]) => {
+          const x = px * sx, y = py * sy;
+          ctx.fillStyle = "rgba(251, 191, 36, 0.3)";
+          ctx.beginPath();
+          ctx.arc(x, y, 8, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#FDE047";
+          ctx.beginPath();
+          ctx.arc(x, y, 4, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      } else if (visual.type === "asterism") {
+        // 四季の大三角・四辺形ビジュアル描画
+        const presets = {
+          spring: {
+            pts: [
+              { x: 110, y: 45, c: "#FDBA74", lbl: "うしかい座" },
+              { x: 95, y: 165, c: "#BAE6FD", lbl: "おとめ座" },
+              { x: 215, y: 110, c: "#F8FAFC", lbl: "しし座" }
+            ],
+            closed: true
+          },
+          summer: {
+            pts: [
+              { x: 205, y: 65, c: "#E0F2FE", lbl: "こと座" },
+              { x: 95, y: 40, c: "#F8FAFC", lbl: "はくちょう座" },
+              { x: 135, y: 175, c: "#F1F5F9", lbl: "わし座" }
+            ],
+            closed: true
+          },
+          autumn: {
+            pts: [
+              { x: 90, y: 60, c: "#FDBA74", lbl: "" },
+              { x: 185, y: 65, c: "#E0F2FE", lbl: "" },
+              { x: 190, y: 150, c: "#E0F2FE", lbl: "ペガスス座" },
+              { x: 85, y: 155, c: "#E0F2FE", lbl: "" }
+            ],
+            closed: true
+          },
+          winter: {
+            pts: [
+              { x: 185, y: 55, c: "#FB923C", lbl: "オリオン座" },
+              { x: 80, y: 65, c: "#FEF9C3", lbl: "こいぬ座" },
+              { x: 135, y: 165, c: "#E0F2FE", lbl: "おおいぬ座" }
+            ],
+            closed: true
+          }
+        };
+
+        const p = presets[visual.season];
+        // 破線で結ぶ
+        ctx.save();
+        ctx.strokeStyle = "#FBBF24";
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        p.pts.forEach((pt, i) => {
+          if (i === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        });
+        if (p.closed) ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+
+        // 星と星座名のみ表示（大三角の名前は隠して問題にする）
+        ctx.font = "bold 11px 'Noto Sans JP', sans-serif";
+        ctx.textAlign = "center";
+        p.pts.forEach(pt => {
+          ctx.fillStyle = "rgba(255,255,255,0.22)";
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 11, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = pt.c;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (pt.lbl) {
+            ctx.fillStyle = "#7DD3FC";
+            ctx.fillText(pt.lbl, pt.x, pt.y - 12);
+          }
+        });
+      }
+
+      ctx.restore();
+    }
+
+
+    /* =========================================================================
+       5. ゲーム進行エンジン（ソロ・2人早押し・オンライン対戦統合）
+       ========================================================================= */
+    const TOTAL_QUESTIONS = 10;
+    const QUESTION_TIME_SEC = 15;
+
+    let gameMode = "solo"; // "solo" | "local2p" | "online"
+    let players = [];      // [{ id, name, score, combo, maxCombo, correctCount, isMe, isCpu, answeredThisRound }]
+    let myPlayerId = "me";
+    let questionDeck = [];
+    let currentQIndex = 0;
+    let timerInterval = null;
+    let timeRemaining = QUESTION_TIME_SEC;
+    let roundLocked = false;
+    let nextRoundTimeout = null;
+
+    // 2人早押しローカル対戦用
+    let activeLocalBuzzer = null; // 0 (1P) or 1 (2P) or null
+    let lockedOutLocalPlayers = [false, false];
+
+    // オンライン対戦用（Firestore同期）
+    let onlineRoomCode = null;
+    let isRoomHost = false;
+    let roomUnsubscribe = null;
+    let onlineRoomData = null;
+    let lastSyncedQIndex = -1;
+    let lastSyncedPhase = "";
+
+    function getPlayerNickname() {
+      const raw = document.getElementById("player-name-input").value.trim();
+      if (raw) return raw.slice(0, 10);
+      const defaults = ["スター観測員", "シリウス", "ベガ", "オリオン", "スピカ"];
+      return defaults[Math.floor(Math.random() * defaults.length)];
+    }
+
+    function showScreen(screenId) {
+      ["screen-home", "screen-lobby", "screen-game", "screen-result"].forEach(id => {
+        document.getElementById(id).classList.toggle("hidden", id !== screenId);
+      });
+    }
+
+    function pickRandomQuestions(count = 10) {
+      const shuffled = [...ALL_QUESTIONS].sort(() => Math.random() - 0.5);
+      return shuffled.slice(0, count);
+    }
+
+    function clearTimers() {
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+      if (nextRoundTimeout) { clearTimeout(nextRoundTimeout); nextRoundTimeout = null; }
+    }
+
+    window.confirmReturnHome = function () {
+      if (!document.getElementById("screen-home").classList.contains("hidden")) return;
+      returnToHome();
+    };
+
+    window.returnToHome = function () {
+      clearTimers();
+      if (roomUnsubscribe) { roomUnsubscribe(); roomUnsubscribe = null; }
+      onlineRoomCode = null;
+      isRoomHost = false;
+      showScreen("screen-home");
+    };
+
+
+    /* =========================================================================
+       6. モードA：ソロ＆CPU対戦
+       ========================================================================= */
+    window.startSoloCpuBattle = function () {
+      SFX.click();
+      gameMode = "solo";
+      myPlayerId = "me";
+      const myName = getPlayerNickname();
+
+      players = [
+        { id: "me", name: myName, score: 0, combo: 0, maxCombo: 0, correctCount: 0, isMe: true, isCpu: false, answeredThisRound: false },
+        { id: "cpu1", name: "🤖 ハルカ(CPU)", score: 0, combo: 0, maxCombo: 0, correctCount: 0, isMe: false, isCpu: true, skill: 0.72, answeredThisRound: false },
+        { id: "cpu2", name: "🤖 レオ(CPU)", score: 0, combo: 0, maxCombo: 0, correctCount: 0, isMe: false, isCpu: true, skill: 0.55, answeredThisRound: false },
+        { id: "cpu3", name: "🤖 アオイ(CPU)", score: 0, combo: 0, maxCombo: 0, correctCount: 0, isMe: false, isCpu: true, skill: 0.85, answeredThisRound: false }
+      ];
+
+      questionDeck = pickRandomQuestions(TOTAL_QUESTIONS);
+      currentQIndex = 0;
+      showScreen("screen-game");
+      startQuestionRound();
+    };
+
+
+    /* =========================================================================
+       7. モードB：1台の端末で2人早押しバトル
+       ========================================================================= */
+    window.startLocalTwoPlayer = function () {
+      SFX.click();
+      gameMode = "local2p";
+      myPlayerId = "p1";
+      const baseName = document.getElementById("player-name-input").value.trim();
+
+      players = [
+        { id: "p1", name: baseName ? `🔵 ${baseName}` : "🔵 プレイヤー1", score: 0, combo: 0, maxCombo: 0, correctCount: 0, isMe: true, isCpu: false, answeredThisRound: false },
+        { id: "p2", name: "🔴 プレイヤー2", score: 0, combo: 0, maxCombo: 0, correctCount: 0, isMe: false, isCpu: false, answeredThisRound: false }
+      ];
+
+      questionDeck = pickRandomQuestions(TOTAL_QUESTIONS);
+      currentQIndex = 0;
+      showScreen("screen-game");
+      startQuestionRound();
+    };
+
+    window.claimLocalBuzz = function (playerIdx) {
+      if (gameMode !== "local2p" || roundLocked || activeLocalBuzzer !== null) return;
+      if (lockedOutLocalPlayers[playerIdx]) return;
+
+      SFX.buzz();
+      activeLocalBuzzer = playerIdx;
+
+      document.getElementById("local-2p-buzz-panel").classList.add("hidden");
+      const ind = document.getElementById("active-buzzer-indicator");
+      ind.classList.remove("hidden", "bg-sky-500/20", "text-sky-200", "border-sky-400", "bg-rose-500/20", "text-rose-200", "border-rose-400");
+      if (playerIdx === 0) {
+        ind.classList.add("bg-sky-500/20", "text-sky-200", "border", "border-sky-400");
+        ind.textContent = `🔵 ${players[0].name} が早押し獲得！答えをタップ！`;
+      } else {
+        ind.classList.add("bg-rose-500/20", "text-rose-200", "border", "border-rose-400");
+        ind.textContent = `🔴 ${players[1].name} が早押し獲得！答えをタップ！`;
+      }
+
+      // 4択ボタンを有効化
+      document.querySelectorAll(".choice-btn").forEach(btn => { btn.disabled = false; });
+    };
+
+
+    /* =========================================================================
+       8. モードC：オンライン対戦（Firestore リアルタイム同期）
+       ========================================================================= */
+    window.createOnlineRoom = async function () {
+      SFX.click();
+      if (!isFirebaseReady || !currentUser) {
+        showToast("オンライン接続が利用できない環境です。「2人早押し」または「ソロ対戦」をお試しください。", "warn");
+        return;
+      }
+
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+      const myName = getPlayerNickname();
+      myPlayerId = currentUser.uid;
+      isRoomHost = true;
+      onlineRoomCode = code;
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'star_quiz_rooms', code);
+      const initialData = {
+        code,
+        hostId: myPlayerId,
+        status: "lobby", // "lobby" | "playing" | "finished"
+        phase: "question", // "question" | "reveal"
+        currentQIndex: 0,
+        questionIds: [],
+        createdAt: Date.now(),
+        players: {
+          [myPlayerId]: {
+            id: myPlayerId,
+            name: myName,
+            score: 0,
+            combo: 0,
+            maxCombo: 0,
+            correctCount: 0,
+            answeredQ: -1,
+            lastGain: 0
+          }
+        }
+      };
+
+      try {
+        await setDoc(roomRef, initialData);
+        enterOnlineLobby(code);
+      } catch (e) {
+        console.error(e);
+        showToast("部屋の作成に失敗しました。もう一度お試しください。", "error");
+      }
+    };
+
+    window.joinOnlineRoom = async function () {
+      SFX.click();
+      if (!isFirebaseReady || !currentUser) {
+        showToast("オンライン接続が利用できない環境です。", "warn");
+        return;
+      }
+
+      const code = document.getElementById("join-code-input").value.trim();
+      if (!/^\d{4}$/.test(code)) {
+        showToast("4桁の数字（ルームID）を入力してください。", "warn");
+        return;
+      }
+
+      const myName = getPlayerNickname();
+      myPlayerId = currentUser.uid;
+      isRoomHost = false;
+      onlineRoomCode = code;
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'star_quiz_rooms', code);
+      try {
+        const snap = await getDoc(roomRef);
+        if (!snap.exists()) {
+          showToast(`ルームID「${code}」が見つかりません。`, "error");
+          return;
+        }
+        const data = snap.data();
+        const playerList = Object.values(data.players || {});
+        if (playerList.length >= 4 && !data.players[myPlayerId]) {
+          showToast("この部屋は満員（4人）です。", "warn");
+          return;
+        }
+        if (data.status !== "lobby" && !data.players[myPlayerId]) {
+          showToast("この部屋はすでに対戦が始まっています。", "warn");
+          return;
+        }
+
+        await updateDoc(roomRef, {
+          [`players.${myPlayerId}`]: {
+            id: myPlayerId,
+            name: myName,
+            score: 0,
+            combo: 0,
+            maxCombo: 0,
+            correctCount: 0,
+            answeredQ: -1,
+            lastGain: 0
+          }
+        });
+        enterOnlineLobby(code);
+      } catch (e) {
+        console.error(e);
+        showToast("入室に失敗しました。", "error");
+      }
+    };
+
+    function enterOnlineLobby(code) {
+      gameMode = "online";
+      lastSyncedQIndex = -1;
+      lastSyncedPhase = "";
+      document.getElementById("lobby-room-code").textContent = code;
+      showScreen("screen-lobby");
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'star_quiz_rooms', code);
+      if (roomUnsubscribe) roomUnsubscribe();
+
+      roomUnsubscribe = onSnapshot(roomRef, (snap) => {
+        if (!snap.exists()) return;
+        onlineRoomData = snap.data();
+        syncOnlineState(onlineRoomData);
+      }, (err) => {
+        console.error("Firestore onSnapshot error:", err);
+      });
+    }
+
+    function syncOnlineState(data) {
+      const pMap = data.players || {};
+      const pArr = Object.values(pMap);
+
+      // players配列を更新
+      players = pArr.map(p => ({
+        ...p,
+        isMe: p.id === myPlayerId,
+        isCpu: false,
+        answeredThisRound: p.answeredQ === data.currentQIndex
+      }));
+
+      if (data.status === "lobby") {
+        showScreen("screen-lobby");
+        document.getElementById("lobby-player-count").textContent = `${players.length} / 4 人`;
+        const listEl = document.getElementById("lobby-players-list");
+        listEl.innerHTML = "";
+        players.forEach(p => {
+          const isHost = p.id === data.hostId;
+          const card = document.createElement("div");
+          card.className = `px-3.5 py-2.5 rounded-xl border flex items-center justify-between ${
+            p.isMe ? "bg-sky-500/15 border-sky-400/50 text-white" : "bg-slate-800/80 border-slate-700 text-slate-200"
+          }`;
+          card.innerHTML = `
+            <span class="font-bold text-sm truncate">${p.name} ${p.isMe ? "（あなた）" : ""}</span>
+            ${isHost ? '<span class="text-[10px] font-black px-2 py-0.5 rounded bg-amber-400 text-slate-950">HOST</span>' : '<span class="text-[10px] text-emerald-400 font-bold">準備OK</span>'}
+          `;
+          listEl.appendChild(card);
+        });
+
+        isRoomHost = (data.hostId === myPlayerId);
+        document.getElementById("lobby-host-controls").classList.toggle("hidden", !isRoomHost);
+        document.getElementById("lobby-guest-wait").classList.toggle("hidden", isRoomHost);
+        return;
+      }
+
+      if (data.status === "playing") {
+        // 問題デッキをIDから復元
+        questionDeck = (data.questionIds || []).map(id => ALL_QUESTIONS.find(q => q.id === id)).filter(Boolean);
+        currentQIndex = data.currentQIndex || 0;
+
+        if (document.getElementById("screen-game").classList.contains("hidden")) {
+          showScreen("screen-game");
+        }
+
+        renderLiveScoreboard();
+
+        // 新しい問題に切り替わった瞬間
+        if (data.phase === "question" && (lastSyncedQIndex !== currentQIndex || lastSyncedPhase !== "question")) {
+          lastSyncedQIndex = currentQIndex;
+          lastSyncedPhase = "question";
+          startQuestionRound();
+        }
+
+        // ホスト判定：全員が回答済みならrevealフェーズへ移行
+        if (isRoomHost && data.phase === "question") {
+          const allAnswered = players.length > 0 && players.every(p => p.answeredQ === currentQIndex);
+          if (allAnswered) {
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'star_quiz_rooms', onlineRoomCode);
+            updateDoc(roomRef, { phase: "reveal" }).catch(console.error);
+          }
+        }
+
+        // 結果公開フェーズに移行した瞬間
+        if (data.phase === "reveal" && lastSyncedPhase !== "reveal") {
+          lastSyncedPhase = "reveal";
+          revealRoundResultOnline();
+        }
+        return;
+      }
+
+      if (data.status === "finished") {
+        clearTimers();
+        showFinalResults();
+      }
+    }
+
+    window.hostStartOnlineGame = async function () {
+      if (!isRoomHost || !onlineRoomCode) return;
+      SFX.click();
+      const deck = pickRandomQuestions(TOTAL_QUESTIONS);
+      const qIds = deck.map(q => q.id);
+
+      // 全員のスコアをリセット
+      const resetPlayers = {};
+      Object.values(onlineRoomData.players || {}).forEach(p => {
+        resetPlayers[p.id] = {
+          ...p,
+          score: 0,
+          combo: 0,
+          maxCombo: 0,
+          correctCount: 0,
+          answeredQ: -1,
+          lastGain: 0
+        };
+      });
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'star_quiz_rooms', onlineRoomCode);
+      await updateDoc(roomRef, {
+        status: "playing",
+        phase: "question",
+        currentQIndex: 0,
+        questionIds: qIds,
+        players: resetPlayers
+      });
+    };
+
+    window.copyRoomCode = function () {
+      if (!onlineRoomCode) return;
+      const temp = document.createElement("input");
+      temp.value = onlineRoomCode;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand("copy");
+      temp.remove();
+      showToast(`ルームID「${onlineRoomCode}」をコピーしました！`, "success");
+    };
+
+    window.leaveOnlineRoom = function () {
+      returnToHome();
+    };
+
+
+    /* =========================================================================
+       9. ラウンド進行・回答判定・スコア計算（全モード共通）
+       ========================================================================= */
+    function startQuestionRound() {
+      clearTimers();
+      roundLocked = false;
+      timeRemaining = QUESTION_TIME_SEC;
+
+      players.forEach(p => { p.answeredThisRound = false; });
+
+      const q = questionDeck[currentQIndex];
+      document.getElementById("game-q-num").textContent = currentQIndex + 1;
+      document.getElementById("game-q-tag").textContent = q.tag;
+      document.getElementById("question-text").textContent = q.q;
+      document.getElementById("round-result-banner").classList.add("hidden");
+
+      // コンボ表示
+      const me = players.find(p => p.isMe) || players[0];
+      const comboBadge = document.getElementById("combo-badge");
+      if (me && me.combo >= 2) {
+        comboBadge.classList.remove("hidden");
+        document.getElementById("combo-count").textContent = me.combo;
+      } else {
+        comboBadge.classList.add("hidden");
+      }
+
+      // ビジュアル描画
+      renderQuestionVisual(q.visual);
+
+      // 4択ボタン生成
+      const grid = document.getElementById("choices-grid");
+      grid.innerHTML = "";
+      const marks = ["ア", "イ", "ウ", "エ"];
+      const markColors = [
+        "bg-sky-500/20 text-sky-300 border-sky-400/40",
+        "bg-amber-500/20 text-amber-300 border-amber-400/40",
+        "bg-emerald-500/20 text-emerald-300 border-emerald-400/40",
+        "bg-rose-500/20 text-rose-300 border-rose-400/40"
+      ];
+
+      q.choices.forEach((choiceText, idx) => {
+        const btn = document.createElement("button");
+        btn.id = `choice-btn-${idx}`;
+        btn.onclick = () => handleChoiceClick(idx);
+        btn.disabled = (gameMode === "local2p"); // 2人ローカルは早押ししてから回答
+        btn.className = "choice-btn text-left p-4 rounded-2xl border-2 border-slate-700 bg-slate-900/90 hover:bg-slate-800 hover:border-sky-400/70 disabled:opacity-60 flex items-center gap-3 font-bold text-sm sm:text-base text-white";
+        btn.innerHTML = `
+          <span class="w-8 h-8 rounded-xl border flex items-center justify-center font-game font-black text-sm shrink-0 ${markColors[idx]}">${marks[idx]}</span>
+          <span class="leading-snug">${choiceText}</span>
+        `;
+        grid.appendChild(btn);
+      });
+
+      // 2人ローカル対戦の初期化
+      if (gameMode === "local2p") {
+        activeLocalBuzzer = null;
+        lockedOutLocalPlayers = [false, false];
+        document.getElementById("local-2p-buzz-panel").classList.remove("hidden");
+        document.getElementById("buzz-p1-btn").disabled = false;
+        document.getElementById("buzz-p2-btn").disabled = false;
+        document.getElementById("buzz-p1-btn").classList.remove("opacity-40");
+        document.getElementById("buzz-p2-btn").classList.remove("opacity-40");
+        document.getElementById("active-buzzer-indicator").classList.add("hidden");
+      } else {
+        document.getElementById("local-2p-buzz-panel").classList.add("hidden");
+        document.getElementById("active-buzzer-indicator").classList.add("hidden");
+      }
+
+      // ソロ対戦のCPU回答予約
+      if (gameMode === "solo") {
+        players.filter(p => p.isCpu).forEach(cpu => {
+          const delayMs = (2.2 + Math.random() * 6.5) * 1000;
+          setTimeout(() => {
+            if (roundLocked || cpu.answeredThisRound) return;
+            cpu.answeredThisRound = true;
+            const isRight = Math.random() < cpu.skill;
+            if (isRight) {
+              const rem = Math.max(1, QUESTION_TIME_SEC - delayMs / 1000);
+              const gain = Math.round(1000 + (rem / QUESTION_TIME_SEC) * 500 + cpu.combo * 100);
+              cpu.score += gain;
+              cpu.combo += 1;
+              cpu.correctCount += 1;
+            } else {
+              cpu.combo = 0;
+            }
+            renderLiveScoreboard();
+          }, delayMs);
+        });
+      }
+
+      renderLiveScoreboard();
+      startCountdownTimer();
+    }
+
+    function startCountdownTimer() {
+      const startTime = performance.now();
+      const timerText = document.getElementById("timer-text");
+      const timerBar = document.getElementById("timer-bar");
+
+      timerInterval = setInterval(() => {
+        const elapsed = (performance.now() - startTime) / 1000;
+        timeRemaining = Math.max(0, QUESTION_TIME_SEC - elapsed);
+
+        timerText.textContent = timeRemaining.toFixed(1);
+        timerBar.style.width = `${(timeRemaining / QUESTION_TIME_SEC) * 100}%`;
+
+        if (timeRemaining <= 0) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+          onTimeUp();
+        }
+      }, 60);
+    }
+
+    function onTimeUp() {
+      if (roundLocked) return;
+      if (gameMode === "online") {
+        if (isRoomHost && onlineRoomCode) {
+          const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'star_quiz_rooms', onlineRoomCode);
+          updateDoc(roomRef, { phase: "reveal" }).catch(console.error);
+        }
+      } else {
+        finishOfflineRound(false, 0, null);
+      }
+    }
+
+    async function handleChoiceClick(choiceIdx) {
+      if (roundLocked) return;
+      const q = questionDeck[currentQIndex];
+      const isCorrect = (choiceIdx === q.ans);
+
+      // --- 2人ローカル早押しモードの判定 ---
+      if (gameMode === "local2p") {
+        if (activeLocalBuzzer === null) return;
+        const pIdx = activeLocalBuzzer;
+        const player = players[pIdx];
+
+        if (isCorrect) {
+          SFX.correct();
+          const gain = Math.round(1000 + (timeRemaining / QUESTION_TIME_SEC) * 500 + player.combo * 150);
+          player.score += gain;
+          player.combo += 1;
+          player.maxCombo = Math.max(player.maxCombo, player.combo);
+          player.correctCount += 1;
+          finishOfflineRound(true, gain, `${player.name} 正解！ +${gain.toLocaleString()} pts`);
+        } else {
+          SFX.wrong();
+          player.combo = 0;
+          lockedOutLocalPlayers[pIdx] = true;
+          document.getElementById(`choice-btn-${choiceIdx}`).disabled = true;
+          document.getElementById(`choice-btn-${choiceIdx}`).classList.add("border-rose-500", "bg-rose-500/20", "opacity-60");
+
+          // もう1人に回答権を移すか、両方不正解なら終了
+          if (lockedOutLocalPlayers[0] && lockedOutLocalPlayers[1]) {
+            finishOfflineRound(false, 0, "2人とも不正解！");
+          } else {
+            activeLocalBuzzer = null;
+            document.querySelectorAll(".choice-btn").forEach(btn => { btn.disabled = true; });
+            document.getElementById("local-2p-buzz-panel").classList.remove("hidden");
+            const buzzBtn = document.getElementById(pIdx === 0 ? "buzz-p1-btn" : "buzz-p2-btn");
+            buzzBtn.disabled = true;
+            buzzBtn.classList.add("opacity-40");
+            const ind = document.getElementById("active-buzzer-indicator");
+            ind.textContent = `❌ ${player.name} お手つき！もう1人にチャンス！`;
+          }
+        }
+        renderLiveScoreboard();
+        return;
+      }
+
+      // --- ソロモードの判定 ---
+      if (gameMode === "solo") {
+        const me = players[0];
+        me.answeredThisRound = true;
+        let gain = 0;
+        if (isCorrect) {
+          SFX.correct();
+          gain = Math.round(1000 + (timeRemaining / QUESTION_TIME_SEC) * 500 + me.combo * 150);
+          me.score += gain;
+          me.combo += 1;
+          me.maxCombo = Math.max(me.maxCombo, me.combo);
+          me.correctCount += 1;
+        } else {
+          SFX.wrong();
+          me.combo = 0;
+        }
+        highlightSelectedChoice(choiceIdx, q.ans);
+        finishOfflineRound(isCorrect, gain, null);
+        return;
+      }
+
+      // --- オンラインモードの判定 ---
+      if (gameMode === "online") {
+        const me = players.find(p => p.isMe);
+        if (!me || me.answeredThisRound) return;
+        me.answeredThisRound = true;
+
+        // 全ボタンロック＆選択ハイライト
+        highlightSelectedChoice(choiceIdx, q.ans);
+
+        let gain = 0;
+        let newCombo = 0;
+        let newMaxCombo = me.maxCombo || 0;
+        let newCorrect = me.correctCount || 0;
+
+        if (isCorrect) {
+          SFX.correct();
+          gain = Math.round(1000 + (timeRemaining / QUESTION_TIME_SEC) * 500 + (me.combo || 0) * 150);
+          newCombo = (me.combo || 0) + 1;
+          newMaxCombo = Math.max(newMaxCombo, newCombo);
+          newCorrect += 1;
+        } else {
+          SFX.wrong();
+          newCombo = 0;
+        }
+
+        const banner = document.getElementById("round-result-banner");
+        banner.classList.remove("hidden", "border-emerald-400/50", "bg-emerald-950/50", "border-rose-400/50", "bg-rose-950/50");
+        banner.classList.add(isCorrect ? "border-emerald-400/50" : "border-rose-400/50", isCorrect ? "bg-emerald-950/50" : "bg-rose-950/50");
+        document.getElementById("round-result-headline").innerHTML = isCorrect
+          ? `<span class="text-emerald-300">⭕ 正解！ +${gain.toLocaleString()} pts</span>`
+          : `<span class="text-rose-300">❌ 不正解…</span>`;
+        document.getElementById("round-explanation").textContent = "他のプレイヤーの回答を待っています...";
+        document.getElementById("round-next-countdown").textContent = "同期中...";
+
+        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'star_quiz_rooms', onlineRoomCode);
+        await updateDoc(roomRef, {
+          [`players.${myPlayerId}.score`]: (me.score || 0) + gain,
+          [`players.${myPlayerId}.combo`]: newCombo,
+          [`players.${myPlayerId}.maxCombo`]: newMaxCombo,
+          [`players.${myPlayerId}.correctCount`]: newCorrect,
+          [`players.${myPlayerId}.answeredQ`]: currentQIndex,
+          [`players.${myPlayerId}.lastGain`]: gain
+        }).catch(console.error);
+      }
+    }
+
+    function highlightSelectedChoice(selectedIdx, correctIdx) {
+      document.querySelectorAll(".choice-btn").forEach((btn, idx) => {
+        btn.disabled = true;
+        if (idx === correctIdx) {
+          btn.className = "choice-btn text-left p-4 rounded-2xl border-2 border-emerald-400 bg-emerald-500/25 flex items-center gap-3 font-bold text-sm sm:text-base text-emerald-200";
+        } else if (idx === selectedIdx && selectedIdx !== correctIdx) {
+          btn.className = "choice-btn text-left p-4 rounded-2xl border-2 border-rose-400 bg-rose-500/25 flex items-center gap-3 font-bold text-sm sm:text-base text-rose-200 animate-shake";
+        } else {
+          btn.className = "choice-btn text-left p-4 rounded-2xl border border-slate-800 bg-slate-900/40 opacity-45 flex items-center gap-3 font-bold text-sm sm:text-base text-slate-400";
+        }
+      });
+    }
+
+    function finishOfflineRound(isCorrect, gain, customTitle) {
+      roundLocked = true;
+      clearTimers();
+
+      const q = questionDeck[currentQIndex];
+      highlightSelectedChoice(-1, q.ans);
+      document.getElementById("local-2p-buzz-panel").classList.add("hidden");
+
+      const banner = document.getElementById("round-result-banner");
+      banner.classList.remove("hidden", "border-emerald-400/50", "bg-emerald-950/50", "border-rose-400/50", "bg-rose-950/50");
+      banner.classList.add(isCorrect ? "border-emerald-400/50" : "border-rose-400/50", isCorrect ? "bg-emerald-950/50" : "bg-rose-950/50");
+
+      const headline = document.getElementById("round-result-headline");
+      if (customTitle) {
+        headline.innerHTML = `<span class="${isCorrect ? 'text-emerald-300' : 'text-rose-300'}">${customTitle}</span>`;
+      } else if (isCorrect) {
+        headline.innerHTML = `<span class="text-emerald-300">⭕ 正解！ +${gain.toLocaleString()} pts</span>`;
+      } else {
+        headline.innerHTML = `<span class="text-rose-300">❌ 正解は「${q.choices[q.ans]}」</span>`;
+      }
+
+      document.getElementById("round-explanation").textContent = q.exp;
+      document.getElementById("round-next-countdown").textContent = currentQIndex + 1 < TOTAL_QUESTIONS ? "2.8秒後に次の問題へ ➔" : "結果発表へ ➔";
+
+      renderLiveScoreboard();
+
+      nextRoundTimeout = setTimeout(() => {
+        currentQIndex++;
+        if (currentQIndex < TOTAL_QUESTIONS) {
+          startQuestionRound();
+        } else {
+          showFinalResults();
+        }
+      }, 2800);
+    }
+
+    function revealRoundResultOnline() {
+      roundLocked = true;
+      clearTimers();
+
+      const q = questionDeck[currentQIndex];
+      highlightSelectedChoice(-1, q.ans);
+
+      const me = players.find(p => p.isMe);
+      const gain = me ? (me.lastGain || 0) : 0;
+      const isCorrect = gain > 0;
+
+      const banner = document.getElementById("round-result-banner");
+      banner.classList.remove("hidden", "border-emerald-400/50", "bg-emerald-950/50", "border-rose-400/50", "bg-rose-950/50");
+      banner.classList.add(isCorrect ? "border-emerald-400/50" : "border-rose-400/50", isCorrect ? "bg-emerald-950/50" : "bg-rose-950/50");
+
+      document.getElementById("round-result-headline").innerHTML = isCorrect
+        ? `<span class="text-emerald-300">⭕ ナイス正解！ +${gain.toLocaleString()} pts</span>`
+        : `<span class="text-rose-300">正解は「${q.choices[q.ans]}」</span>`;
+      document.getElementById("round-explanation").textContent = q.exp;
+      document.getElementById("round-next-countdown").textContent = currentQIndex + 1 < TOTAL_QUESTIONS ? "まもなく次の問題へ ➔" : "最終結果へ ➔";
+
+      renderLiveScoreboard();
+
+      if (isRoomHost && onlineRoomCode) {
+        nextRoundTimeout = setTimeout(async () => {
+          const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'star_quiz_rooms', onlineRoomCode);
+          if (currentQIndex + 1 < TOTAL_QUESTIONS) {
+            await updateDoc(roomRef, {
+              currentQIndex: currentQIndex + 1,
+              phase: "question"
+            }).catch(console.error);
+          } else {
+            await updateDoc(roomRef, {
+              status: "finished"
+            }).catch(console.error);
+          }
+        }, 3000);
+      }
+    }
+
+    function renderLiveScoreboard() {
+      const board = document.getElementById("live-scoreboard");
+      board.innerHTML = "";
+
+      const sorted = [...players].sort((a, b) => (b.score || 0) - (a.score || 0));
+      const rankIcons = ["🥇", "🥈", "🥉", "4位"];
+
+      sorted.forEach((p, idx) => {
+        const card = document.createElement("div");
+        card.className = `px-3 py-2 rounded-xl border flex items-center justify-between gap-1.5 transition-all ${
+          p.isMe ? "bg-sky-500/15 border-sky-400/60" : "bg-slate-900/80 border-slate-700/80"
+        }`;
+        card.innerHTML = `
+          <div class="min-w-0 flex items-center gap-1.5">
+            <span class="text-xs font-black">${rankIcons[idx] || ""}</span>
+            <span class="text-xs font-bold text-white truncate">${p.name}</span>
+          </div>
+          <div class="text-right shrink-0">
+            <span class="font-game text-xs sm:text-sm font-black text-amber-300">${(p.score || 0).toLocaleString()}</span>
+            ${p.answeredThisRound ? '<span class="ml-1 text-[10px] text-emerald-400">✔</span>' : ''}
+          </div>
+        `;
+        board.appendChild(card);
+      });
+    }
+
+
+    /* =========================================================================
+       10. 最終結果・表彰台画面
+       ========================================================================= */
+    function showFinalResults() {
+      SFX.fanfare();
+      showScreen("screen-result");
+
+      const sorted = [...players].sort((a, b) => (b.score || 0) - (a.score || 0));
+      const podium = document.getElementById("final-podium-list");
+      podium.innerHTML = "";
+
+      const medals = ["👑 1位", "🥈 2位", "🥉 3位", "4位"];
+      const rowStyles = [
+        "bg-gradient-to-r from-amber-500/25 to-orange-500/15 border-2 border-amber-400 shadow-lg shadow-amber-500/10",
+        "bg-slate-800/90 border border-slate-500",
+        "bg-slate-900/90 border border-amber-700/60",
+        "bg-slate-900/60 border border-slate-800"
+      ];
+
+      sorted.forEach((p, idx) => {
+        const row = document.createElement("div");
+        row.className = `px-4 py-3.5 rounded-2xl flex items-center justify-between ${rowStyles[idx] || rowStyles[3]}`;
+        row.innerHTML = `
+          <div class="flex items-center gap-3">
+            <span class="font-game font-black text-base sm:text-lg ${idx === 0 ? 'text-amber-300' : 'text-slate-300'}">${medals[idx]}</span>
+            <div>
+              <div class="font-bold text-sm sm:text-base text-white">${p.name} ${p.isMe ? '<span class="text-xs text-sky-300">(あなた)</span>' : ''}</div>
+              <div class="text-[11px] text-slate-400">正解数：${p.correctCount || 0} / ${TOTAL_QUESTIONS}問</div>
+            </div>
+          </div>
+          <div class="font-game text-xl sm:text-2xl font-black text-amber-300">
+            ${(p.score || 0).toLocaleString()} <span class="text-xs text-slate-300">pts</span>
+          </div>
+        `;
+        podium.appendChild(row);
+      });
+
+      const me = players.find(p => p.isMe) || players[0];
+      document.getElementById("stat-my-score").textContent = `${(me.score || 0).toLocaleString()} pts`;
+      document.getElementById("stat-my-correct").textContent = `${me.correctCount || 0} / ${TOTAL_QUESTIONS}`;
+      document.getElementById("stat-my-combo").textContent = `${me.maxCombo || 0} 連続`;
+
+      const rematchBtn = document.getElementById("rematch-btn");
+      if (gameMode === "online" && !isRoomHost) {
+        rematchBtn.textContent = "ホストの再戦開始を待機中...";
+        rematchBtn.disabled = true;
+        rematchBtn.classList.add("opacity-60");
+      } else {
+        rematchBtn.textContent = "もう一戦する！ 🔄";
+        rematchBtn.disabled = false;
+        rematchBtn.classList.remove("opacity-60");
+      }
+    }
+
+    window.handleRematch = function () {
+      if (gameMode === "solo") {
+        startSoloCpuBattle();
+      } else if (gameMode === "local2p") {
+        startLocalTwoPlayer();
+      } else if (gameMode === "online" && isRoomHost) {
+        hostStartOnlineGame();
+      }
+    };
+  </script>
+</body>
+</html>
